@@ -7,4 +7,4 @@ export const SITE_TITLE = 'Ajai Kumar — AI Engineer'
 export const SITE_DESCRIPTION =
   'AI engineer building grounded LLM systems, computer vision and the backends behind them. Ask my work a question, or try a model live.'
 
-export const PUBLIC_ROUTES = ['/', '/work', '/work/uzhavan', '/work/neuro', '/work/driver', '/work/yamini', '/work/kavya', '/evals', '/about', '/contact'] as const
+export const PUBLIC_ROUTES = ['/', '/work', '/work/uzhavan', '/work/neuro', '/work/driver', '/work/yamini', '/work/kavya', '/match', '/ai', '/evals', '/about', '/contact'] as const

@@ -212,7 +212,7 @@ export default function Assistant() {
                   className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 text-[15px] leading-[1.6]"
                 >
                   <div className={wide ? 'mx-auto max-w-[760px] text-[16px]' : ''}>
-                    {log.length === 0 && <Welcome path={path} offline={link === 'offline'} wide={wide} onAsk={p => ask(p.label, p.notes)} />}
+                    {log.length === 0 && <Welcome path={path} offline={link === 'offline'} wide={wide} onLeave={leave} onAsk={p => ask(p.label, p.notes)} />}
                     {log.map((e, i) => (
                       <Message key={e.id} exchange={e} last={i === log.length - 1} path={path} onLeave={leave} onRegenerate={() => { stick.current = true; regenerate() }} onVote={v => vote(e, v)} />
                     ))}

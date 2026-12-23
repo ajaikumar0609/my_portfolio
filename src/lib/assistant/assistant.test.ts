@@ -25,6 +25,7 @@ describe('conversation', () => {
     expect(parseLine('**Yes.** He did [uz-guard, no-such].')).toEqual([{ text: 'Yes.', bold: true }, { text: ' He did' }, { cite: 'uz-guard' }, { text: '.' }])
     expect(citedIn('One 【uz\u2011guard】 two [mri-leak] [uz-guard]')).toEqual(['uz-guard', 'mri-leak'])
     expect(tidy('## Title')).toBe('Title')
+    expect(citedIn('He built it **[ya-role]**.')).toEqual(['ya-role'])
   })
 })
 

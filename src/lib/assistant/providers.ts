@@ -1,6 +1,6 @@
 // Groq's large model answers first, then its small one, which has its own free allowance and is just as quick.
-// OpenRouter's free models are the last resort: they can take 25 seconds. A backup steps in only when there is a temporary problem and no words have
-// been sent yet: a wrong key or a malformed request is our mistake, and hiding it behind a fallback would not fix it.
+// OpenRouter's free models are the last resort: they can take 25 seconds. A backup steps in only when there is a
+// temporary problem and no words have been sent yet: a wrong key or a malformed request is our mistake, and hiding it behind a fallback would not fix it.
 import type { ProviderName, Turn } from './protocol'
 
 type Message = { role: 'system'; content: string } | Turn
@@ -53,8 +53,10 @@ export class ProviderError extends Error {
 /** Providers that asked us to wait, and until when. Kept per server instance. */
 const resting = new Map<ProviderName, number>()
 export const forgetLimits = () => resting.clear()
+/** How long a provider still wants to be left alone, in milliseconds. */
+export const restingFor = (name: ProviderName) => Math.max(0, (resting.get(name) ?? 0) - Date.now())
 
-async function* read(p: Provider, messages: Message[], signal: AbortSignal, call: typeof fetch): AsyncGenerator<string> {
+async function* read(p: Provider, messages: Message[], signal: AbortSignal, call: typeof fetch, extra?: Partial<Record<ProviderName, Record<string, unknown>>>): AsyncGenerator<string> {
   const control = new AbortController()
   const stop = () => control.abort()
   signal.addEventListener('abort', stop)
@@ -65,7 +67,7 @@ async function* read(p: Provider, messages: Message[], signal: AbortSignal, call
     const res = await call(p.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...p.body, messages, stream: true, temperature: 0.4 }),
+      body: JSON.stringify({ ...p.body, ...extra?.[p.name], messages, stream: true, temperature: 0.4 }),
       signal: control.signal,
     })
     if (!res.ok || !res.body) {
@@ -116,7 +118,8 @@ async function* read(p: Provider, messages: Message[], signal: AbortSignal, call
 
 export async function* answer(
   messages: Message[],
-  { signal, onModel, list = providers(), call = fetch }: { signal: AbortSignal; onModel?: (name: ProviderName, backup: boolean) => void; list?: Provider[]; call?: typeof fetch },
+  { signal, onModel, list = providers(), call = fetch, extra }: { signal: AbortSignal; onModel?: (m: { model: string; backup: boolean }) => void; list?: Provider[]; call?: typeof fetch; /** Request settings to change for one task, per provider. */
+    extra?: Partial<Record<ProviderName, Record<string, unknown>>> },
 ): AsyncGenerator<string> {
   let failure: ProviderError | undefined
   for (const p of list) {
@@ -124,10 +127,10 @@ export async function* answer(
       failure = new ProviderError(p.name, 'busy', 'waiting for its limit to reset')
       continue
     }
-    onModel?.(p.name, !!failure)
+    onModel?.({ model: String(p.body.model), backup: !!failure })
     let started = false
     try {
-      for await (const text of read(p, messages, signal, call)) {
+      for await (const text of read(p, messages, signal, call, extra)) {
         started = true
         yield text
       }

@@ -6,6 +6,7 @@ import Assistant from "@/components/assistant/Assistant";
 import Chrome from "@/components/Chrome";
 import Field from "@/components/field/Field";
 import JsonLd from "@/components/JsonLd";
+import Tour from "@/components/Tour";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 
 const sans = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", display: "swap" });
@@ -55,6 +56,7 @@ export default function RootLayout({
         <Field />
         <Chrome />
         <Assistant />
+        <Tour />
         <ViewTransition default="page">{children}</ViewTransition>
       </body>
     </html>

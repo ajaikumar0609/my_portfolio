@@ -26,7 +26,7 @@ export function ThinkingIndicator({ status }: { status: string }) {
   )
 }
 
-function AnswerText({ text, cited, writing, onLeave }: { text: string; cited: string[]; writing: boolean; onLeave: () => void }) {
+export function AnswerText({ text, cited, writing, onLeave }: { text: string; cited: string[]; writing: boolean; onLeave: () => void }) {
   // Half-arrived citations and bold marks stay hidden until they are complete.
   const shown = writing ? text.replace(/\s*\[[^\]]*$/, '').replace(/\*\*(?=[^*]*$)(?![\s\S]*\*\*)/, m => ((text.match(/\*\*/g)?.length ?? 0) % 2 ? '' : m)) : text
   const lines = shown.split('\n').filter(l => l.trim())

@@ -1,6 +1,8 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { startTour } from '@/components/Tour'
 import PortraitImage from '@/components/ui/PortraitImage'
 import Glass from '@/components/ui/Glass'
 import NoteSphere from '@/components/ask/NoteSphere'
@@ -9,6 +11,8 @@ import { setAsked } from '@/components/field/Field'
 import { SUGGESTIONS } from '@/data/knowledge'
 import { ask, type Trace } from '@/lib/retrieval'
 import { useReduced } from '@/lib/useReduced'
+
+const LINK = 'inline-flex min-h-[44px] items-center bg-transparent p-0 text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px] transition-colors hover:text-[#B8FF3D]'
 
 export default function Hero() {
   const reduced = useReduced()
@@ -112,6 +116,12 @@ export default function Hero() {
               </li>
             ))}
           </ul>
+        )}
+        {!trace && (
+          <p className="m-0 mt-5 flex flex-wrap gap-x-7 text-[16px] font-medium">
+            <button type="button" onClick={startTour} className={LINK}>Take the one-minute tour</button>
+            <Link href="/match" className={LINK}>Hiring? Check your job</Link>
+          </p>
         )}
       </div>
 

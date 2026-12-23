@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import NoteSphere from '@/components/ask/NoteSphere'
 import ContactLink from '@/components/contact/ContactLink'
 import CopyEmail from '@/components/contact/CopyEmail'
@@ -38,6 +39,7 @@ export default function ContactSection() {
           <p className="m-0 mt-5" style={{ ...sans, fontSize: 17, color: 'rgba(244,241,234,0.88)' }}>
             Ajai Kumar, AI engineer, India
           </p>
+          <Link href="/match" className="mt-3 inline-flex min-h-[44px] items-center text-[17px] font-medium text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px]">Check your job description against my work</Link>
         </div>
 
         <div className="min-w-0">

@@ -1,13 +1,16 @@
 // What the assistant's server and panel say to each other: one JSON object per line.
 import { passages, type Group } from '@/data/knowledge'
+import type { Audit, Verdict } from './audit'
 
 export type Turn = { role: 'user' | 'assistant'; content: string }
 export type ProviderName = 'groq' | 'groq-small' | 'openrouter'
 export type ServerEvent =
-  | { type: 'notes'; count: number; groups: Group[] }
-  | { type: 'model'; backup: boolean }
+  | { type: 'notes'; count: number; groups: Group[]; ids?: string[] }
+  | { type: 'model'; model: string; backup: boolean }
   | { type: 'text'; text: string }
   | { type: 'done' }
+  | { type: 'audit'; audit: Audit }
+  | { type: 'verdict'; verdict: Verdict }
   | { type: 'error'; reason: 'busy' | 'unavailable' | 'interrupted' }
 
 export const LIMITS = { turns: 9, question: 3000, answer: 2500, total: 9000 }
@@ -40,7 +43,7 @@ export type Piece = { text: string; bold?: boolean } | { cite: string }
 const known = new Set(passages.map(p => p.id))
 
 /** Some models write citations with special brackets and hyphens. */
-export const tidy = (text: string) => text.replace(/[\u2010\u2011]/g, '-').replace(/\u3010/g, '[').replace(/\u3011/g, ']').replace(/^#+\s*/gm, '')
+export const tidy = (text: string) => text.replace(/[\u2010\u2011]/g, '-').replace(/\u3010/g, '[').replace(/\u3011/g, ']').replace(/^#+\s*/gm, '').replace(/\*\*(\s*\[[a-z0-9, -]+\])\*\*/g, '$1')
 
 /** Splits one line of an answer into text, bold text and known citations. Unknown ids are dropped. */
 export function parseLine(line: string): Piece[] {

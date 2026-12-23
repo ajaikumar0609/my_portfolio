@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { projects } from '@/data/content'
 import { citedIn, fit, LIMITS, type ServerEvent, type Turn } from '@/lib/assistant/protocol'
+import { readEvents } from '@/lib/assistant/stream'
 import { ask } from '@/lib/retrieval'
 import { quote } from './prompts'
 
@@ -97,7 +98,7 @@ export function useAssistant(path: string, open: boolean) {
         ended = true
         setLink('online')
         patch({ phase: 'done' })
-      } else {
+      } else if (event.type === 'error') {
         ended = true
         if (event.reason === 'interrupted') return patch({ phase: 'done', cut: true })
         setLink(event.reason)
@@ -116,16 +117,7 @@ export function useAssistant(path: string, open: boolean) {
         setLink(why)
         return fallBack(why)
       }
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
-      let buffer = ''
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) break
-        buffer += value
-        const lines = buffer.split('\n')
-        buffer = lines.pop()!
-        lines.filter(Boolean).forEach(l => handle(JSON.parse(l)))
-      }
+      await readEvents(res, handle)
       if (!ended) throw new Error('connection closed early')
     } catch {
       if (control.signal.aborted) patch({ phase: 'done', cut: true, answer: text || 'Stopped.' })

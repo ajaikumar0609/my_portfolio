@@ -8,6 +8,7 @@ import Glass from '@/components/ui/Glass'
 import Cursor from '@/components/Cursor'
 import dynamic from 'next/dynamic'
 import { projectKeywords, stackKeywords, type Command } from '@/lib/palette'
+import { startTour } from '@/components/Tour'
 import ShortcutsDialog from '@/components/ShortcutsDialog'
 import { projects, type ProjectId } from '@/data/content'
 import {
@@ -158,6 +159,9 @@ export default function Chrome() {
       ...projects.map(p => project(p.id)),
       { id: 'about', label: 'About', hint: 'A', group: 'NAVIGATE', keywords: ['who', 'ajai', 'experience', 'internship', 'education'], run: () => go('about') },
       { id: 'stack', label: 'Stack', hint: 'S', group: 'NAVIGATE', keywords: ['skills', 'technology', 'tools', ...stackKeywords()], run: () => go('stack') },
+      { id: 'match', label: 'Check a job description', hint: 'FIT', group: 'NAVIGATE', keywords: ['job', 'match', 'fit', 'recruiter', 'hire', 'jd', 'role'], run: () => router.push('/match') },
+      { id: 'inside', label: 'Inside Ajai’s AI', hint: 'TRACE', group: 'NAVIGATE', keywords: ['break', 'attack', 'assistant', 'bot', 'prompt injection', 'red team', 'how it works'], run: () => router.push('/ai') },
+      { id: 'tour', label: 'Take the tour', hint: '1 MIN', group: 'NAVIGATE', keywords: ['guide', 'start', 'quick', 'overview'], run: startTour },
       { id: 'evals', label: 'Search evals', hint: 'TESTS', group: 'NAVIGATE', keywords: ['evaluation', 'accuracy', 'quality', 'benchmark'], run: () => router.push('/evals') },
       { id: 'contact', label: 'Contact', hint: 'C', group: 'NAVIGATE', keywords: ['email', 'hire', 'message'], run: () => go('contact') },
       { id: 'resume', label: 'Resume', hint: 'R · PDF', group: 'LINKS', keywords: ['cv', 'download'], run: () => openExternal(external.resume) },
