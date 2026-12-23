@@ -8,7 +8,6 @@ export default function AboutSection() {
     <section
       id="about"
       data-nav="about"
-      data-field="dust"
       aria-label="About"
       className="relative w-full overflow-x-clip px-[6vw] pb-[12svh] pt-[10svh] md:min-h-[112svh] md:px-[7vw]"
       style={{ borderTop: '1px solid var(--border)' }}
@@ -17,6 +16,7 @@ export default function AboutSection() {
         Who is Ajai?
       </h2>
 
+      <div data-field="galaxy" aria-hidden="true" className="pointer-events-none absolute right-[-10vw] top-[12svh] h-[56svh] w-[110vw] md:right-[-15vw] md:top-[16svh] md:h-[80svh] md:w-[64vw]" />
       <Portrait />
 
       <div className="relative mx-auto mt-[44svh] max-w-[1400px] md:mt-[9svh]">

@@ -12,6 +12,8 @@ export interface Exchange {
   question: string
   notes?: string[]
   answer: string
+  /** Ids of the notes the model was given. */
+  sent?: string[]
   phase: 'thinking' | 'writing' | 'done'
   /** What the server is really doing, while the visitor waits. */
   status: string
@@ -28,7 +30,7 @@ const groupName = (id: string) => projects.find(p => p.id === id)?.name.replace(
 function restore(): Exchange[] {
   try {
     const saved = JSON.parse(sessionStorage.getItem(KEY) ?? '[]') as Exchange[]
-    return saved.map(e => (e.phase === 'done' ? e : { ...e, phase: 'done' as const, cut: true })).filter(e => e.answer)
+    return saved.map(e => ({ ...e, sent: undefined, ...(e.phase !== 'done' && { phase: 'done' as const, cut: true }) })).filter(e => e.answer)
   } catch {
     return []
   }
@@ -89,7 +91,7 @@ export function useAssistant(path: string, open: boolean) {
     const handle = (event: ServerEvent) => {
       if (event.type === 'notes') {
         const names = event.groups.map(groupName).filter(Boolean)
-        patch({ status: names.length ? `Reading the notes on ${names.slice(0, 2).join(' and ')}` : `Reading ${event.count} notes about Ajai` })
+        patch({ sent: event.ids, status: names.length ? `Reading the notes on ${names.slice(0, 2).join(' and ')}` : `Reading ${event.count} notes about Ajai` })
       } else if (event.type === 'model') patch({ status: event.backup ? 'Switching to the backup model' : 'Preparing your answer' })
       else if (event.type === 'text') {
         text += event.text

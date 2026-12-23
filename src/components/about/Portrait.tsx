@@ -63,7 +63,7 @@ export default function Portrait() {
           className="absolute inset-x-[-25%] top-[2%] bottom-0"
           style={{ background: 'radial-gradient(ellipse 52% 46% at 50% 28%, rgba(244,241,234,0.14), transparent 72%)' }}
         />
-        <PortraitImage sizes="(max-width: 768px) 110vw, 60vw" className="h-full" />
+        <PortraitImage className="h-full" />
       </div>
     </div>
   )

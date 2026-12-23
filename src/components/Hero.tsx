@@ -1,135 +1,88 @@
 'use client'
 
+import { ArrowUp } from 'lucide-react'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
+import { openAssistant } from '@/components/assistant/open'
 import { startTour } from '@/components/Tour'
 import PortraitImage from '@/components/ui/PortraitImage'
-import Glass from '@/components/ui/Glass'
-import NoteSphere from '@/components/ask/NoteSphere'
-import Answer from '@/components/ask/Answer'
-import { setAsked } from '@/components/field/Field'
-import { SUGGESTIONS } from '@/data/knowledge'
-import { ask, type Trace } from '@/lib/retrieval'
-import { useReduced } from '@/lib/useReduced'
+import { person } from '@/data/content'
 
-const LINK = 'inline-flex min-h-[44px] items-center bg-transparent p-0 text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px] transition-colors hover:text-[#B8FF3D]'
+const LINK = 'inline-flex min-h-[44px] items-center bg-transparent p-0 text-[rgba(244,241,234,0.78)] underline decoration-[rgba(244,241,234,0.3)] underline-offset-[6px] transition-colors hover:text-[#F4F1EA] hover:decoration-[#F4F1EA]'
 
+// The opening stays calm: who he is, what he wants, the work. Asking a question takes the page apart and answers it.
 export default function Hero() {
-  const reduced = useReduced()
   const [query, setQuery] = useState('')
-  const [trace, setTrace] = useState<Trace | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  // The portrait comes apart into the knowledge map while there is an answer to show.
-  useEffect(() => {
-    setAsked(!!trace)
-  }, [trace])
-  useEffect(() => () => setAsked(false), [])
-
-  const submit = (q: string) => {
-    if (!q.trim()) {
-      inputRef.current?.focus()
-      return
-    }
-    setQuery(q)
-    setTrace(ask(q))
-    window.history.replaceState(null, '', `/?q=${encodeURIComponent(q)}`)
-  }
-  const clear = () => {
+  const box = useRef<HTMLFormElement>(null)
+  const submit = (question: string) => {
+    openAssistant({ question: question.trim(), from: box.current?.getBoundingClientRect() })
     setQuery('')
-    setTrace(null)
-    window.history.replaceState(null, '', '/')
-    inputRef.current?.focus()
   }
 
   // A shared link such as /?q=... opens with its answer.
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get('q')?.slice(0, 200)
+    const q = new URLSearchParams(window.location.search).get('q')?.slice(0, 200).trim()
     if (!q) return
-    const id = requestAnimationFrame(() => {
-      setQuery(q)
-      setTrace(ask(q))
-    })
-    return () => cancelAnimationFrame(id)
+    const id = setTimeout(() => {
+      window.history.replaceState(null, '', '/')
+      openAssistant({ question: q })
+    }, 600)
+    return () => clearTimeout(id)
   }, [])
 
   return (
     <section id="hero" data-nav="system" aria-label="Introduction" className="relative w-full overflow-hidden md:min-h-[100svh]">
-      {trace && <NoteSphere key={trace.query} trace={trace} reduced={reduced} />}
+      <div data-field="wave" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[56svh] md:bottom-auto md:left-[43vw] md:right-[-14vw] md:top-[14svh] md:h-[66svh]" />
 
-      <div className="relative z-20 px-[6vw] pt-[84px] md:w-[60vw] md:max-w-[960px] md:pb-[130px] md:pl-[7vw] md:pr-0 md:pt-[clamp(64px,10svh,120px)]">
-        <h1
-          className="m-0 font-bold leading-[0.84] tracking-[-0.06em] text-[#F4F1EA] transition-[font-size] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
-          style={{ fontSize: trace ? 'clamp(2.2rem, 4vw, 3.6rem)' : 'clamp(5rem, min(13vw, 22svh), 13.5rem)' }}
-        >
-          <span className={trace ? '' : 'block'}>Ajai </span>
-          <span className={trace ? '' : 'block'}>Kumar</span>
-        </h1>
-        <p className="m-0 mt-5 max-w-[19ch] text-[clamp(1.3rem,2.1vw,2rem)] font-medium leading-[1.2] tracking-[-0.01em] text-[#F4F1EA] md:mt-7 md:max-w-[24ch]">
+      <div className="relative z-20 px-[6vw] pt-[104px] md:flex md:min-h-[100svh] md:w-[56vw] md:flex-col md:justify-center md:pb-[104px] md:pl-[7vw] md:pr-0 md:pt-[32px]">
+        <h1 className="m-0 text-[clamp(3.1rem,6.4vw,6.6rem)] font-semibold leading-[0.96] tracking-[-0.045em] text-[#F4F1EA]">Ajai Kumar</h1>
+        <p className="m-0 mt-5 max-w-[25ch] text-[clamp(1.35rem,2.05vw,2.05rem)] font-medium leading-[1.25] tracking-[-0.018em] text-[#F4F1EA]">
           AI engineer. I build AI, then try to prove it wrong.
         </p>
+        <p className="m-0 mt-4 max-w-[44ch] text-[17px] leading-[1.55] text-[rgba(244,241,234,0.78)]">
+          Final-year Computer Science and AI student in India, looking for an AI/ML internship.
+        </p>
+
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          <a href="#work" className="inline-flex min-h-[50px] items-center rounded-full bg-[#F4F1EA] px-7 text-[16px] font-semibold text-[#050505] transition-colors hover:bg-white">See my work</a>
+          <a href={person.resume} target="_blank" rel="noopener" className="inline-flex min-h-[50px] items-center rounded-full border border-[rgba(244,241,234,0.36)] px-7 text-[16px] font-semibold text-[#F4F1EA] transition-colors hover:border-[#F4F1EA]">Resume</a>
+        </div>
 
         <form
+          ref={box}
           role="search"
           onSubmit={e => {
             e.preventDefault()
             submit(query)
           }}
-          className="mt-7 md:max-w-[560px]"
+          className="mt-10 flex max-w-[540px] items-center gap-3 border-b border-[rgba(244,241,234,0.4)] transition-colors focus-within:border-[#F4F1EA] md:mt-[6.5svh]"
         >
-          <label htmlFor="ask" className="block pl-1 text-[15px] text-[rgba(244,241,234,0.85)]">
-            Ask my work a question
-          </label>
-          <Glass className="mt-2 flex rounded-full p-[6px] ring-1 ring-[rgba(244,241,234,0.3)] focus-within:ring-2 focus-within:ring-[#B8FF3D]">
-            <input
-              id="ask"
-              ref={inputRef}
-              value={query}
-              maxLength={200}
-              autoComplete="off"
-              enterKeyHint="search"
-              onChange={e => setQuery(e.target.value)}
-              placeholder="What did you get wrong?"
-              className="min-h-[50px] min-w-0 flex-1 rounded-full bg-transparent px-5 text-[17px] text-[#F4F1EA] outline-none placeholder:text-[rgba(244,241,234,0.66)] focus-visible:outline-none"
-            />
-            <button type="submit" className="min-h-[50px] shrink-0 rounded-full bg-[#F4F1EA] px-7 text-[16px] font-semibold text-[#050505] transition-transform duration-200 hover:scale-[1.03] active:scale-95">
-              Ask
-            </button>
-          </Glass>
+          <input
+            id="ask"
+            aria-label="Ask a question about my work"
+            value={query}
+            maxLength={200}
+            autoComplete="off"
+            enterKeyHint="search"
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Ask a question about my work"
+            className="min-h-[52px] min-w-0 flex-1 bg-transparent text-[18px] text-[#F4F1EA] outline-none placeholder:text-[rgba(244,241,234,0.72)] focus-visible:outline-none"
+          />
+          <button type="submit" aria-label="Ask" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA] hover:text-[#050505]">
+            <ArrowUp size={20} />
+          </button>
         </form>
-
-        {trace ? (
-          <div className="pb-10 md:max-w-[560px] md:pb-0">
-            <Answer key={trace.query} trace={trace} onClear={clear} />
-          </div>
-        ) : (
-          <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0 md:max-w-[620px]" aria-label="Example questions">
-            {SUGGESTIONS.map(s => (
-              <li key={s}>
-                <button
-                  type="button"
-                  onClick={() => submit(s)}
-                  className="min-h-[44px] rounded-full border border-[rgba(244,241,234,0.24)] bg-[rgba(5,5,5,0.5)] px-4 text-left text-[14px] text-[rgba(244,241,234,0.92)] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#050505]"
-                >
-                  {s}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!trace && (
-          <p className="m-0 mt-5 flex flex-wrap gap-x-7 text-[16px] font-medium">
-            <button type="button" onClick={startTour} className={LINK}>Take the one-minute tour</button>
-            <Link href="/match" className={LINK}>Hiring? Check your job</Link>
-          </p>
-        )}
+        <p className="m-0 mt-2 flex flex-wrap gap-x-7 text-[15px]">
+          <Link href="/match" className={LINK}>Compare with a job description</Link>
+          <button type="button" onClick={startTour} className={LINK}>One-minute tour</button>
+        </p>
       </div>
 
-      {/* One portrait: beside the text on desktop, under the prompt on phones. */}
-      <div
-        className={`pointer-events-none z-10 justify-center transition-opacity duration-500 md:absolute md:bottom-0 md:right-[4vw] md:flex ${trace ? 'hidden opacity-0 md:flex' : 'flex opacity-100'}`}
-      >
-        <PortraitImage field eager sizes="(max-width: 768px) 100vw, 46vw" className="h-[60svh] md:h-[64svh] lg:h-[92svh]" />
+      {/* A plain studio portrait: neutral light behind, cropped by the edge of the page. */}
+      <div className="pointer-events-none relative z-10 mt-8 flex justify-center md:absolute md:bottom-0 md:right-[7vw] md:mt-0">
+        <div aria-hidden="true" className="absolute inset-x-[-45%] bottom-0 top-[-6%]" style={{ background: 'radial-gradient(ellipse 50% 41% at 50% 42%, rgba(196,194,186,0.2), rgba(196,194,186,0.07) 55%, transparent 100%)' }} />
+        <PortraitImage eager className="h-[58svh] md:h-[min(80svh,56vw)]" />
+        <div aria-hidden="true" className="absolute inset-x-[-45%] bottom-0 h-[24%] bg-gradient-to-t from-[#050505] to-transparent" />
       </div>
     </section>
   )

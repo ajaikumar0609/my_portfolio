@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import NoteSphere from '@/components/ask/NoteSphere'
+import { openAssistant } from '@/components/assistant/open'
 import ContactLink from '@/components/contact/ContactLink'
 import CopyEmail from '@/components/contact/CopyEmail'
 import { person } from '@/data/content'
@@ -23,9 +23,7 @@ export default function ContactSection() {
       className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-hidden px-[6vw] pb-[130px] pt-[48svh] md:pt-[8svh] md:px-[7vw]"
       style={{ borderTop: '1px solid var(--border)' }}
     >
-      <div data-field="map" aria-hidden="true" className="pointer-events-none absolute left-[6vw] top-[12svh] h-[36svh] w-[88vw] md:left-[4vw] md:top-[6svh] md:h-[42svh] md:w-[46vw]">
-        {!reduced && <NoteSphere trace={null} reduced={reduced} />}
-      </div>
+      <div data-field="orb" aria-hidden="true" className="pointer-events-none absolute left-[6vw] top-[8svh] h-[42svh] w-[88vw] md:left-[5vw] md:top-[3svh] md:h-[66svh] md:w-[44vw]" />
 
       <div className="relative z-10 mx-auto grid w-full max-w-[1400px] gap-8 md:grid-cols-[1.05fr_1fr] md:items-end md:gap-14">
         <div className="min-w-0">
@@ -39,7 +37,10 @@ export default function ContactSection() {
           <p className="m-0 mt-5" style={{ ...sans, fontSize: 17, color: 'rgba(244,241,234,0.88)' }}>
             Ajai Kumar, AI engineer, India
           </p>
-          <Link href="/match" className="mt-3 inline-flex min-h-[44px] items-center text-[17px] font-medium text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px]">Check your job description against my work</Link>
+          <p className="m-0 mt-3 flex flex-wrap gap-x-7">
+          <button type="button" onClick={e => openAssistant({ from: e.currentTarget.getBoundingClientRect() })} className="inline-flex min-h-[44px] items-center bg-transparent p-0 text-[17px] font-medium text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px]">Ask my AI first</button>
+          <Link href="/match" className="inline-flex min-h-[44px] items-center text-[17px] font-medium text-[#F4F1EA] underline decoration-[#B8FF3D] decoration-2 underline-offset-[6px]">Check your job against my work</Link>
+          </p>
         </div>
 
         <div className="min-w-0">

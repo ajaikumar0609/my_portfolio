@@ -55,7 +55,7 @@ export default function WorldShell({
         </nav>
 
         {stage && <div data-field="dust" aria-hidden="true" className="absolute inset-0 -z-10" />}
-        {stage ?? <div data-field={id} aria-hidden="true" className="pointer-events-none relative mx-auto mt-2 h-[40svh] w-full md:absolute md:right-[3vw] md:top-[9svh] md:m-0 md:h-[76svh] md:w-[50vw]" />}
+        {stage ?? <div data-field={id} aria-hidden="true" className={`pointer-events-none relative mx-auto mt-2 h-[40svh] w-full md:absolute md:top-[9svh] md:m-0 md:h-[76svh] ${id === 'neuro' ? 'md:right-[2vw] md:w-[42vw]' : 'md:right-[3vw] md:w-[50vw]'}`} />}
 
         <div className="relative z-10 mt-4 md:mt-[clamp(40px,13svh,150px)] md:max-w-[46vw]">
           <div className="flex items-center gap-3">

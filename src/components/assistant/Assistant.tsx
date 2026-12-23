@@ -1,21 +1,28 @@
 'use client'
 
-import { ArrowUp, Maximize2, Minimize2, Plus, Square, X } from 'lucide-react'
+import { ArrowUp, ChevronLeft, ChevronRight, Plus, Sparkles, Square, Type, X } from 'lucide-react'
 import { AnimatePresence, motion, MotionConfig, useDragControls } from 'motion/react'
 import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Glass from '@/components/ui/Glass'
+import { ask as search } from '@/lib/retrieval'
+import { useReduced } from '@/lib/useReduced'
 import { citedIn, LIMITS, parseLine, tidy } from '@/lib/assistant/protocol'
 import Message from './Message'
 import * as fx from './motion'
-import OrbitalCore from './OrbitalCore'
-import { INTERVIEW, TOPICS, TOPIC_QUESTIONS } from './prompts'
+import { capturePage, type Snapshot } from './capture'
+import { ASK, type AskDetail } from './open'
+import { formFor } from './forms'
+import LightStage from './LightStage'
+import { noteById, topicPrompt } from './prompts'
+import Spark from './Spark'
 import { useAssistant, type Link } from './useAssistant'
 import Welcome from './Welcome'
 
-// Ajai's AI: a launcher, a panel beside the page, and a full-width view for longer technical conversations.
-// A model writes the answers on the server from Ajai's notes and cites them. If none can be reached, the notes
-// are quoted instead and the panel says so.
+// Ajai's AI. Opening it turns the page into light, and the light becomes whatever is being talked about.
+// It shows one answer at a time; earlier answers are a step back. A model writes the answers on the server from
+// Ajai's notes and cites them. If none can be reached, the notes are quoted instead and it says so.
+// "Just text", or a browser without WebGL, leaves the light out and keeps everything else.
 
 const STATUS: Record<Link, string> = { connecting: 'Connecting', online: 'Online', offline: 'Notes only', busy: 'Busy', unavailable: 'Temporarily unavailable' }
 
@@ -37,30 +44,84 @@ export default function Assistant() {
   const phone = usePhone()
   const drag = useDragControls()
   const [open, setOpen] = useState(false)
-  const [expanded, setExpanded] = useState(false)
+  const [plain, setPlain] = useState(false)
+  const [broken, setBroken] = useState(false)
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null)
+  const [origin, setOrigin] = useState({ x: 0, y: 0 })
   const [draft, setDraft] = useState('')
   const [said, setSaid] = useState('')
   const { log, link, busy, send, regenerate, stop, reset, vote } = useAssistant(path, open)
-  const wide = expanded && !phone
   const panel = useRef<HTMLElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   const spoken = useRef(0)
+  const reduced = useReduced()
+  /** How many answers back the visitor is looking. */
+  const [back, setBack] = useState(0)
+  const [note, setNote] = useState<string | null>(null)
+  const index = Math.max(0, log.length - 1 - back)
+  const shown = log.at(index)
+  const cited = shown ? citedIn(shown.answer) : []
+  const active = note && cited.includes(note) ? note : null
+  const lit = !plain && !broken
+  // The shape follows the notes the answer cites. Until it cites one, the light is a disc the notes fall into.
+  const groups = cited.map(id => noteById(id).group)
+  const waiting = shown && shown.phase !== 'done' && !cited.length
+  const shape = waiting ? 'disc' : formFor(groups)
+  const lean = useMemo(() => (draft.trim().length > 3 ? (search(draft).hits[0]?.passage.group ?? null) : null), [draft])
+  const step = (by: number) => {
+    setBack(b => Math.min(log.length - 1, Math.max(0, b - by)))
+    setNote(null)
+    stick.current = false
+    scroller.current?.scrollTo({ top: 0 })
+  }
+
+  const show = (from?: DOMRect) => {
+    const r = from ?? opener.current?.getBoundingClientRect()
+    setOrigin(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 })
+    let text = false
+    try {
+      text = localStorage.getItem('ajai-ai-text') === '1'
+    } catch {}
+    setPlain(text)
+    if (!text && !reduced) setSnapshot(capturePage(window.innerWidth < 768 ? 26000 : 60000))
+    setOpen(true)
+  }
+  const latestShow = useRef(show)
+  useEffect(() => {
+    latestShow.current = show
+  })
+  const togglePlain = () => {
+    setPlain(!plain)
+    setSnapshot(null)
+    try {
+      localStorage.setItem('ajai-ai-text', plain ? '0' : '1')
+    } catch {}
+  }
+
+  // The home page opens with its own question box, so the launcher waits until that has scrolled away.
+  const [atTop, setAtTop] = useState(true)
+  useEffect(() => {
+    const update = () => setAtTop(window.scrollY < window.innerHeight * 0.6)
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [path])
 
   const close = () => {
     setOpen(false)
-    setExpanded(false)
-    requestAnimationFrame(() => opener.current?.focus({ preventScroll: true }))
+    setSnapshot(null)
+    requestAnimationFrame(() => (opener.current ?? document.getElementById('ask'))?.focus({ preventScroll: true }))
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'j' || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return
       e.preventDefault()
-      setOpen(true)
-      input.current?.focus({ preventScroll: true })
+      if (input.current) input.current.focus({ preventScroll: true })
+      else latestShow.current()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -70,7 +131,6 @@ export default function Assistant() {
     if (!open) return
     stick.current = true
     const id = requestAnimationFrame(() => {
-      if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
       // Focusing the input on a phone would cover the welcome with the keyboard.
       const target = window.innerWidth < 768 ? panel.current : input.current
       target?.focus({ preventScroll: true })
@@ -79,8 +139,10 @@ export default function Assistant() {
   }, [open])
 
   useEffect(() => {
-    if (stick.current && scroller.current && log.length) scroller.current.scrollTop = scroller.current.scrollHeight
     const last = log.at(-1)
+    // Follow the words while they arrive, then return to the start of the answer to read it.
+    if (stick.current && scroller.current && last) scroller.current.scrollTop = last.phase === 'done' ? 0 : scroller.current.scrollHeight
+    if (last?.phase === 'done') stick.current = false
     // Screen readers hear each finished answer once, not every fragment.
     if (last?.phase === 'done' && last.id > spoken.current) {
       if (spoken.current || open) setSaid(tidy(last.answer).split('\n').map(l => parseLine(l).map(p => ('cite' in p ? '' : p.text)).join('')).join(' ') + ` ${citedIn(last.answer).length} sources.`)
@@ -88,13 +150,13 @@ export default function Assistant() {
     }
   }, [log, open])
 
-  // The text reflows when the panel changes width, so return to the latest answer once it has settled.
+  // Bring the sentence and its source into view together.
   useEffect(() => {
-    const t = setTimeout(() => {
-      if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight
-    }, 380)
-    return () => clearTimeout(t)
-  }, [wide])
+    if (!note) return
+    const box = scroller.current
+    const line = box?.querySelector(`[data-cite="${note}"]`)?.closest('p')
+    if (box && line) box.scrollTo({ top: box.scrollTop + line.getBoundingClientRect().top - box.getBoundingClientRect().top - 18, behavior: reduced ? 'auto' : 'smooth' })
+  }, [note, reduced])
 
   // Keeps the input above the on-screen keyboard.
   useEffect(() => {
@@ -118,25 +180,46 @@ export default function Assistant() {
 
   const ask = (question: string, notes?: string[]) => {
     stick.current = true
+    setBack(0)
+    setNote(null)
     setDraft('')
     send(question, notes)
   }
-  // When the panel covers the page, following a link has to reveal it.
+  // The home page's own question box opens the light with the question already asked.
+  const latestAsk = useRef(ask)
+  useEffect(() => {
+    latestAsk.current = ask
+  })
+  useEffect(() => {
+    const onAsk = (e: Event) => {
+      const { question, from } = (e as CustomEvent<AskDetail>).detail
+      latestShow.current(from)
+      if (question) latestAsk.current(question)
+    }
+    window.addEventListener(ASK, onAsk)
+    return () => window.removeEventListener(ASK, onAsk)
+  }, [])
+  // The page's own light rests while this one is showing.
+  useEffect(() => {
+    document.documentElement.classList.toggle('ai-open', open)
+    window.dispatchEvent(new Event('ai-open'))
+  }, [open])
+  // It covers the page, so following a link has to reveal it.
   const leave = () => {
-    if (phone) setOpen(false)
-    setExpanded(false)
+    setOpen(false)
+    setSnapshot(null)
   }
   const icon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ai-dim)] hover:bg-[var(--ai-raised)] hover:text-[var(--ai-text)]'
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="sr-only" role="status" aria-live="polite">{said}</div>
-      {!open && (
+      {!open && !(path === '/' && atTop) && (
         <motion.div {...fx.launcher} className="fixed bottom-[calc(96px+env(safe-area-inset-bottom))] right-[4vw] z-[890] lg:bottom-[22px] lg:right-[2.4vw]">
           <div className="ai-launcher">
             <Glass className="rounded-full">
-              <button ref={opener} type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-keyshortcuts="Meta+J Control+J" className="flex min-h-[52px] items-center gap-3 rounded-full bg-transparent px-3 text-[15px] font-medium text-[#F4F1EA] md:pr-5">
-                <OrbitalCore size={28} busy={busy} /> <span className="sr-only md:not-sr-only">Curious about Ajai?</span>
+              <button ref={opener} type="button" onClick={() => show()} aria-haspopup="dialog" aria-keyshortcuts="Meta+J Control+J" className="flex min-h-[52px] items-center gap-3 rounded-full bg-transparent px-3 text-[15px] font-medium text-[#F4F1EA] md:pr-5">
+                <Spark busy={busy} /> <span className="sr-only md:not-sr-only">Curious about Ajai?</span>
               </button>
             </Glass>
           </div>
@@ -148,7 +231,7 @@ export default function Assistant() {
             ref={panel}
             role="dialog"
             aria-label="Ajai's AI"
-            aria-modal={wide || phone || undefined}
+            aria-modal
             tabIndex={-1}
             data-lenis-prevent
             {...fx.panel}
@@ -162,7 +245,7 @@ export default function Assistant() {
               // The site's single-letter shortcuts must not fire from inside the panel.
               if (!e.metaKey && !e.ctrlKey) e.stopPropagation()
               if (e.key === 'Escape') return close()
-              if (e.key !== 'Tab' || !(wide || phone)) return
+              if (e.key !== 'Tab') return
               const all = [...panel.current!.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], textarea, [tabindex="0"]')]
               const edge = e.shiftKey ? all[0] : all.at(-1)
               if (document.activeElement !== edge && document.activeElement !== panel.current) return
@@ -170,35 +253,46 @@ export default function Assistant() {
               e.preventDefault()
               ;(e.shiftKey ? all.at(-1) : all[0])?.focus()
             }}
-            className={`ai ai-panel fixed inset-x-0 top-0 z-[950] flex h-dvh origin-bottom-right flex-col bg-[var(--ai-surface)] outline-none focus-visible:!outline-none md:inset-y-3 md:left-auto md:right-3 md:h-auto md:rounded-[28px] md:shadow-[0_24px_80px_rgba(0,0,0,0.6)] ${wide ? 'md:w-[calc(100vw-24px)]' : 'md:w-[430px]'}`}
+            className="ai ai-panel fixed inset-x-0 top-0 z-[950] flex h-dvh flex-col outline-none focus-visible:!outline-none"
           >
-            <header onPointerDown={e => phone && !(e.target as Element).closest('button') && drag.start(e)} className="flex items-center gap-3 px-5 pb-3 pt-[max(16px,env(safe-area-inset-top))] [touch-action:none] md:[touch-action:auto]">
-              <OrbitalCore size={38} busy={busy} />
+            <div aria-hidden="true" className={`absolute inset-0 bg-[#050604] ${snapshot ? 'ai-dusk' : ''}`} />
+            {lit && (
+              <LightStage
+                shape={shape}
+                lean={!shown ? lean : null}
+                sent={shown?.sent ?? null}
+                busy={busy}
+                idle={!shown}
+                snapshot={snapshot}
+                origin={origin}
+                reduced={reduced}
+                onTopic={g => { const p = topicPrompt(g); ask(p.label, p.notes) }}
+                onFail={() => setBroken(true)}
+              />
+            )}
+            {lit && shown && <div aria-hidden="true" className="ai-shade pointer-events-none absolute inset-0" />}
+            <header onPointerDown={e => phone && !(e.target as Element).closest('button') && drag.start(e)} className="relative flex items-center gap-1 px-5 pb-1 md:px-[max(28px,3vw)] pt-[max(14px,env(safe-area-inset-top))] [touch-action:none] md:[touch-action:auto]">
               <div className="min-w-0 flex-1">
-                <h2 className="m-0 text-[18px] font-semibold leading-tight tracking-[-0.01em]">Ajai&apos;s AI</h2>
-                <p className="m-0 mt-0.5 flex items-center gap-2 font-mono text-[12px] text-[var(--ai-dim)]">
+                <h2 className="m-0 whitespace-nowrap text-[17px] font-semibold leading-tight tracking-[-0.01em]">Ajai&apos;s AI</h2>
+                <p className="m-0 mt-0.5 flex items-center gap-2 text-[14px] text-[var(--ai-dim)]">
                   <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${link === 'online' ? 'bg-[var(--ai-accent)]' : link === 'busy' || link === 'unavailable' ? 'bg-[#ffb454]' : 'bg-[var(--ai-dim)]'}`} />
                   {busy ? 'Thinking' : STATUS[link]}
                 </p>
               </div>
-              {log.length > 0 && <button type="button" onClick={() => { reset(); input.current?.focus() }} aria-label="New conversation" title="New conversation" className={icon}><Plus size={19} /></button>}
-              {!phone && <button type="button" onClick={() => setExpanded(v => !v)} aria-label={expanded ? 'Shrink to side panel' : 'Expand'} title={expanded ? 'Shrink' : 'Expand'} className={icon}>{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>}
+              {log.length > 1 && (
+                <div className="flex items-center" role="group" aria-label="Earlier answers">
+                  <button type="button" disabled={!index || busy} onClick={() => step(-1)} aria-label="Previous answer" className={`${icon} disabled:opacity-30`}><ChevronLeft size={19} /></button>
+                  <span className="text-[14px] tabular-nums text-[var(--ai-dim)]">{index + 1}<span className="hidden md:inline"> of </span><span className="md:hidden">/</span>{log.length}</span>
+                  <button type="button" disabled={index === log.length - 1 || busy} onClick={() => step(1)} aria-label="Next answer" className={`${icon} disabled:opacity-30`}><ChevronRight size={19} /></button>
+                </div>
+              )}
+              {log.length > 0 && <button type="button" onClick={() => { reset(); setBack(0); setNote(null); input.current?.focus() }} aria-label="New conversation" title="New conversation" className={icon}><Plus size={19} /></button>}
+              {!broken && <button type="button" onClick={togglePlain} className="flex min-h-[44px] min-w-[40px] items-center justify-center whitespace-nowrap rounded-full text-[14px] font-medium text-[var(--ai-dim)] hover:text-[var(--ai-text)] md:px-3"><span className="sr-only md:not-sr-only">{plain ? 'Show the light' : 'Just text'}</span><span className="md:hidden" aria-hidden="true">{plain ? <Sparkles size={18} /> : <Type size={18} />}</span></button>}
               <button type="button" onClick={close} aria-label="Close" className={icon}><X size={19} /></button>
             </header>
 
-            <div className="flex min-h-0 flex-1">
-              {wide && (
-                <motion.nav {...fx.fade} aria-label="Topics" className="hidden w-[270px] shrink-0 flex-col gap-1 overflow-y-auto px-4 pt-4 lg:flex">
-                  {TOPICS.map(t => (
-                    <button key={t.label} type="button" disabled={busy} onClick={() => ask(TOPIC_QUESTIONS[t.label], t.notes)} className="min-h-[48px] rounded-xl px-3 text-left text-[20px] font-semibold tracking-[-0.01em] hover:bg-[var(--ai-raised)] disabled:opacity-50">{t.label}</button>
-                  ))}
-                  <p className="m-0 mt-6 px-3 text-[14px] text-[var(--ai-dim)]">Interview questions</p>
-                  {INTERVIEW.map(q => (
-                    <button key={q.label} type="button" disabled={busy} onClick={() => ask(q.label, q.notes)} className="rounded-xl px-3 py-2 text-left text-[14px] leading-[1.4] text-[var(--ai-dim)] hover:bg-[var(--ai-raised)] hover:text-[var(--ai-text)] disabled:opacity-50">{q.label}</button>
-                  ))}
-                </motion.nav>
-              )}
-              <div className="flex min-w-0 flex-1 flex-col">
+            <div className={`pointer-events-none relative flex min-h-0 flex-1 flex-col ${shown ? `px-5 md:px-0 ${lit ? 'pt-[36dvh] md:ml-[6vw] md:w-[min(43vw,680px)] md:pt-0' : 'md:mx-auto md:w-[min(88vw,760px)]'}` : `items-center px-5 text-center ${lit ? 'justify-end' : 'justify-center'}`}`}>
+              {shown && (
                 <div
                   ref={scroller}
                   tabIndex={0}
@@ -207,26 +301,25 @@ export default function Assistant() {
                   aria-busy={busy}
                   onScroll={e => {
                     const el = e.currentTarget
-                    stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
+                    if (busy) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
                   }}
-                  className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 text-[15px] leading-[1.6]"
+                  className="ai-scroll pointer-events-auto min-h-0 flex-1 overflow-y-auto overscroll-contain pr-3 pt-3 text-[16px] leading-[1.6] md:text-[18px]"
                 >
-                  <div className={wide ? 'mx-auto max-w-[760px] text-[16px]' : ''}>
-                    {log.length === 0 && <Welcome path={path} offline={link === 'offline'} wide={wide} onLeave={leave} onAsk={p => ask(p.label, p.notes)} />}
-                    {log.map((e, i) => (
-                      <Message key={e.id} exchange={e} last={i === log.length - 1} path={path} onLeave={leave} onRegenerate={() => { stick.current = true; regenerate() }} onVote={v => vote(e, v)} />
-                    ))}
+                  <div className="flex min-h-full flex-col md:justify-center">
+                    <Message key={shown.id} exchange={shown} asked={log.map(e => e.question)} busy={busy} last={index === log.length - 1} active={active} open={note} onNote={setNote} onLeave={leave} onAsk={p => ask(p.label, p.notes)} onRegenerate={() => { stick.current = true; setNote(null); regenerate() }} onVote={v => vote(shown, v)} />
                   </div>
                 </div>
+              )}
+              <div className={`pointer-events-auto w-full ${shown ? '' : 'max-w-[1080px]'}`}>
                 <form
                   onSubmit={e => {
                     e.preventDefault()
                     if (busy) stop()
                     else ask(draft)
                   }}
-                  className={`w-full px-3 pb-[max(12px,env(safe-area-inset-bottom))] ${wide ? 'mx-auto max-w-[800px]' : ''}`}
+                  className={`w-full ${shown ? 'pb-[max(18px,env(safe-area-inset-bottom))]' : 'pb-3'}`}
                 >
-                  <div className="flex items-end gap-2 rounded-[24px] border border-[var(--ai-line)] bg-[var(--ai-raised)] p-1.5 pl-4 transition-colors focus-within:border-[var(--ai-accent)]">
+                  <div className={`flex items-end gap-2 pt-2 ${shown ? 'border-t' : 'border-b-2 pb-2'} border-[rgba(244,241,234,0.4)] transition-colors focus-within:border-[var(--ai-accent)]`}>
                     <textarea
                       ref={input}
                       value={draft}
@@ -240,19 +333,17 @@ export default function Assistant() {
                         e.preventDefault()
                         if (!busy) ask(draft)
                       }}
-                      className="max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent py-[11px] text-[16px] leading-[22px] text-[var(--ai-text)] outline-none [field-sizing:content] placeholder:text-[var(--ai-dim)]"
+                      className={`max-h-[140px] min-h-[44px] flex-1 resize-none bg-transparent text-[var(--ai-text)] outline-none [field-sizing:content] placeholder:text-[var(--ai-dim)] ${shown ? 'py-[9px] text-[20px] leading-[26px]' : 'py-2 text-[clamp(23px,3.1vw,44px)] font-semibold leading-[1.2] tracking-[-0.03em]'}`}
                     />
-                    <button type="submit" disabled={!busy && !draft.trim()} aria-label={busy ? 'Stop' : 'Send'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--ai-accent)] text-[#050505] disabled:bg-[var(--ai-line)] disabled:text-[var(--ai-dim)]">
+                    <button type="submit" disabled={!busy && !draft.trim()} aria-label={busy ? 'Stop' : 'Send'} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--ai-accent)] text-[#050505] disabled:bg-transparent disabled:text-[var(--ai-dim)]">
                       {busy ? <Square size={14} fill="currentColor" /> : <ArrowUp size={19} />}
                     </button>
                   </div>
-                  <p className="m-0 px-3 pt-2 text-[12px] leading-[1.4] text-[var(--ai-dim)]">
-                    {link === 'offline' ? 'Answers are quoted from written notes.' : 'AI can make mistakes. Questions go to Groq or OpenRouter, so leave out private details.'}
-                  </p>
+                  {link === 'offline' && <p className="m-0 pt-1.5 text-[13px] leading-[1.4] text-[var(--ai-dim)]">Answers are quoted from written notes.</p>}
                 </form>
+                {!shown && <div className="pb-[max(20px,env(safe-area-inset-bottom))]"><Welcome path={path} onLeave={leave} onAsk={p => ask(p.label, p.notes)} /></div>}
               </div>
             </div>
-            <span className="ai-edge hidden md:block" aria-hidden="true" />
           </motion.section>
         )}
       </AnimatePresence>

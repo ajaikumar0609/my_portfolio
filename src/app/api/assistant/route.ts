@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     request,
     async (send, signal) => {
       const ids = notes.map(n => n.id)
-      send({ type: 'notes', count: notes.length, groups, ...(inspect && { ids }) })
+      send({ type: 'notes', count: notes.length, groups, ids })
       const words = answer([{ role: 'system', content: buildPrompt(notes, project?.name, question) }, ...turns], {
         signal,
         onModel: m => send({ type: 'model', ...m }),

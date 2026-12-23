@@ -1,9 +1,8 @@
 import { deriveRoutePathSegments, deriveRouteSegments, seededRandom, syntheticFieldDay, toMetres, type LatLng } from '@/lib/gps/segmentation'
-import { spiral } from './brain'
 
 // Every shape is the same number of points, so any one can turn into any other.
 // Units: x right, y down, z towards the viewer; the visible box is roughly -1..1.
-export type Scene = 'portrait' | 'map' | 'uzhavan' | 'neuro' | 'driver' | 'yamini' | 'kavya' | 'dust'
+export type Scene = 'wave' | 'orb' | 'galaxy' | 'uzhavan' | 'neuro' | 'driver' | 'yamini' | 'kavya' | 'dust'
 
 type V3 = [number, number, number]
 /** x, y, z, size (in shape units); r, g, b (0-255), alpha (0-1); and for points on a path, how far along it (0-1). */
@@ -29,123 +28,75 @@ function pack(n: number, seed: number, make: (r: () => number, i: number) => P):
 
 const gauss = (r: () => number) => (r() + r() + r() + r() - 2) / 2
 
-/** Share of the photo, from the top, that keeps every pixel so the face stays sharp. */
-const HEAD = 0.34
-const kept = (x: number, y: number, h: number) => y < h * HEAD || (x + y) % 2 === 0
-
-/** How many points a photo needs at full size. */
-export function photoPoints({ width: w, height: h, data }: ImageData): number {
-  let n = 0
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 140 && kept(x, y, h)) n++
-  return n
-}
-
-/** The real photo, one point per kept pixel. Lower down, more and more of them have already let go. */
-export function portrait(n: number, img: ImageData): ArrayBuffer {
-  const { width: w, height: h, data } = img
-  const solid: number[] = []
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3] > 140 && kept(x, y, h)) solid.push(y * w + x)
-  const r = seededRandom(3)
-  for (let i = solid.length - 1; i > 0; i--) {
-    const j = Math.floor(r() * (i + 1))
-    ;[solid[i], solid[j]] = [solid[j], solid[i]]
-  }
-  const pitch = 2 / h
-  return pack(n, 5, (q, i) => {
-    const k = solid[i % solid.length]
-    const px = k % w
-    const py = Math.floor(k / w)
-    const x = ((px + 0.5 - w / 2) / h) * 2
-    const y = ((py + 0.5) / h) * 2 - 1
-    const c = [data[k * 4], data[k * 4 + 1], data[k * 4 + 2]]
-    const loose = Math.max(0, (y - 0.3) / 0.7)
-    const free = i >= solid.length || q() < loose * loose * 0.7
-    const z = 0.2 * Math.max(0, 1 - Math.hypot(x / 0.4, (y + 0.62) / 0.45))
-    const lit = c.map(v => Math.min(255, v * 1.12)) as V3
-    return free
-      ? [x * (1 + q() * 0.5) + gauss(q) * 0.12, y + q() * 0.12, z + gauss(q) * 0.5, pitch * 1.1, ...lit, y > 0.2 ? 0.55 * (1 - loose * 0.5) : 0]
-      : [x, y, z, pitch * (py < h * HEAD ? 1.75 : 2.5), ...lit, 1]
-  })
-}
-
-/** Faint dust along the lines the notes are written on, just inside the sphere. */
-const map = (n: number) =>
-  pack(n, 11, r => {
-    const { theta, turn } = spiral(r())
-    const q = 0.94 + gauss(r) * 0.03
-    return [Math.sin(theta) * Math.cos(turn) * q, -Math.cos(theta) * q, Math.sin(theta) * Math.sin(turn) * q, 0.004, ...IVORY, r() < 0.3 ? 0.2 : 0]
-  })
-
-/** A groundnut leaf: four leaflets on one stem, some with the leaf spot the model had to find. */
-function leaf(n: number): ArrayBuffer {
-  const gold: V3 = [216, 179, 90]
-  const green: V3 = [122, 158, 74]
-  const brown: V3 = [120, 62, 30]
-  const leaflets = [
-    { x: 0.02, y: -0.08, a: -1.05, l: 1.05, w: 0.3 },
-    { x: -0.02, y: -0.08, a: -2.09, l: 1.05, w: 0.3 },
-    { x: 0.02, y: 0.12, a: -0.18, l: 0.9, w: 0.26 },
-    { x: -0.02, y: 0.12, a: -2.96, l: 0.9, w: 0.26 },
-  ]
-  const s = seededRandom(21)
-  const spots = leaflets.map(() => Array.from({ length: 7 }, () => [0.2 + s() * 0.65, (s() - 0.5) * 1.3, 0.025 + s() * 0.03]))
-  return pack(n, 22, r => {
-    if (r() < 0.05) {
-      const t = r()
-      return [Math.sin(t * 2.2) * 0.05 + gauss(r) * 0.012, -0.08 + t * 1.05, gauss(r) * 0.012, 0.007, ...gold, 0.9]
-    }
-    const k = Math.floor(r() * 4)
-    const L = leaflets[k]
-    let t = Math.pow(r(), 0.8)
-    const half = (q: number) => L.w * Math.pow(Math.sin(Math.PI * Math.pow(q, 1.25)), 0.75)
-    let v = r() * 2 - 1
-    const kind = r()
-    let light = 0.35 + 0.35 * r()
-    if (kind < 0.12) v = gauss(r) * 0.03
-    else if (kind < 0.42) {
-      // Side veins leave the midrib and bend towards the tip.
-      const vein = Math.floor(r() * 9) / 9
-      v = r() * 2 - 1
-      t = Math.min(0.99, vein + 0.03 + Math.abs(v) * 0.16)
-      light = 1
-    } else if (kind < 0.56) {
-      v = Math.sign(v) * (1 - r() * 0.03)
-      light = 1
-    }
-    const across = v * half(t)
-    const along = t * L.l
-    const ca = Math.cos(L.a)
-    const sa = Math.sin(L.a)
-    const z = 0.22 * Math.sin(t * 2.6) + Math.abs(v) * 0.13 - 0.1
-    const spot = spots[k].some(([st, sv, sr]) => Math.hypot(along - st * L.l, across - sv * half(st)) < sr)
-    const c = spot ? brown : mixc(green, gold, 0.25 + 0.6 * t + (light > 0.9 ? 0.2 : 0))
-    return [L.x + ca * along - sa * across, L.y + sa * along + ca * across, z, 0.0065, ...c, spot ? 1 : light]
-  })
-}
-
 /**
- * 100 scans for every 100 in the public test set. The 67 with a near-copy in the training folder
- * are lilac and have that copy sitting just behind them; the grid turns to show it.
+ * A brain, made from maths: two folded halves, the cerebellum and the stem. Points with a path value of -2 are
+ * inside it and stay dark until the scan line reaches them, so each pass shows a slice, as an MRI does.
  */
-function scans(n: number): ArrayBuffer {
-  const s = seededRandom(31)
-  const order = Array.from({ length: 100 }, (_, i) => [i, s()]).sort((a, b) => a[1] - b[1]).map(e => e[0])
-  const leaked = new Set(order.slice(0, 67))
-  const slots = [...Array(100).keys()].map(i => ({ i, twin: false })).concat([...leaked].map(i => ({ i, twin: true })))
+function brain(n: number): ArrayBuffer {
+  const lilac: V3 = [186, 150, 255]
+  const deep: V3 = [112, 84, 214]
+  const pink: V3 = [240, 190, 255]
+  // Winding bands: the crest of each is a fold, the gap between two is a groove.
+  const fold = (x: number, y: number, z: number) => {
+    const v = Math.sin(x * 3.1 + 1.3 * Math.sin(y * 2.7 + z * 1.9)) + Math.sin(y * 3.7 + 1.2 * Math.sin(z * 3.1 + x * 2.2)) + Math.sin(z * 3.4 + 1.1 * Math.sin(x * 2.9 - y * 2.3))
+    return 0.5 + 0.5 * Math.cos(v * 5.6)
+  }
+  /** The outer surface in a given direction. y is up here. */
+  const surface = (dx: number, dy: number, dz: number): V3 => {
+    const x = dx * (dx > 0 ? 1 : 0.98)
+    let y = dy > 0 ? dy * 0.7 : dy * (0.42 - 0.12 * Math.max(0, dx))
+    const z = dz * 0.74 * (1 - 0.16 * Math.max(0, dx))
+    // The temporal lobe hangs below the side fissure.
+    if (dy < 0.1) y -= 0.15 * Math.exp(-(((x - 0.22) / 0.42) ** 2)) * Math.min(1, Math.abs(dz) * 1.5)
+    // The two halves part along the top.
+    if (dy > 0) y -= 0.16 * Math.exp(-((z / 0.055) ** 2)) * dy
+    return [x, y, z]
+  }
+  const sphere = (r: () => number): V3 => {
+    const y = r() * 2 - 1
+    const a = r() * 6.2832
+    const q = Math.sqrt(1 - y * y)
+    return [q * Math.cos(a), y, q * Math.sin(a)]
+  }
+  const UP = 0.1
   return pack(n, 32, r => {
-    const { i, twin } = slots[Math.floor(r() * slots.length)]
-    const cx = ((i % 10) - 4.5) * 0.2
-    const cy = (Math.floor(i / 10) - 4.5) * 0.2
-    const a = r() * Math.PI * 2
-    const k = r()
-    // Skull ring, then folded tissue either side of the midline.
-    let rad = k < 0.35 ? 1 : 0.8 * Math.sqrt(r())
-    if (k >= 0.35) rad *= 0.86 + 0.14 * Math.sin(a * 9 + rad * 14)
-    let x = Math.cos(a) * rad
-    if (k >= 0.35 && Math.abs(x) < 0.09) x = 0.09 * Math.sign(x || 1)
-    const c: V3 = leaked.has(i) ? [195, 166, 255] : IVORY
-    const back = twin ? 1 : 0
-    return [cx + x * 0.062 + back * 0.03, cy + Math.sin(a) * rad * 0.076 - back * 0.04, back * -0.16, 0.0055, ...c, leaked.has(i) ? (twin ? 0.6 : 0.9) : 0.35]
+    const kind = r()
+    if (kind < 0.2) {
+      const [x, y, z] = surface(...sphere(r))
+      const t = 0.95 * Math.cbrt(r())
+      const grey = t > 0.8 || fold(x * 1.4 * t, y * 1.4 * t, z * 1.4 * t) > 0.72
+      const hollow = Math.hypot(x * t * 1.5, (y * t - 0.08) * 4, (Math.abs(z * t) - 0.12) * 7) < 0.75
+      return [x * t, -y * t + -UP, z * t, 0.0052, ...(grey ? pink : lilac), hollow ? 0 : grey ? 1 : 0.32, -2]
+    }
+    if (kind < 0.31) {
+      const [dx, dy, dz] = sphere(r)
+      const ridge = 0.5 + 0.5 * Math.cos((dy * 0.24 + 0.05 * dx) * 118)
+      const k = 0.95 + 0.05 * ridge
+      const mid = 1 - 0.25 * Math.exp(-((dz / 0.12) ** 2))
+      return [-0.62 + dx * 0.34 * k * mid, 0.44 - dy * 0.23 * k - UP, dz * 0.48 * k, 0.005, ...mixc(deep, lilac, ridge), 0.12 + 0.75 * ridge * ridge]
+    }
+    if (kind < 0.35) {
+      const t = r()
+      const a = r() * 6.2832
+      const q = 0.125 - 0.05 * t + 0.03 * Math.exp(-(((t - 0.3) / 0.16) ** 2))
+      return [-0.26 - 0.16 * t + Math.cos(a) * q, 0.3 + 0.66 * t - UP, Math.sin(a) * q, 0.005, ...mixc(lilac, deep, t), 0.5 * (1 - t * 0.75)]
+    }
+    let best: P = [0, 0, 0, 0, 0, 0, 0, 0]
+    for (let i = 0; i < 5; i++) {
+      const [dx, dy, dz] = sphere(r)
+      const [x, y, z] = surface(dx, dy, dz)
+      const side = dz < 0 ? 2.4 : 0
+      const f = fold(x * 1.25 + side, y * 1.5, z * 1.45 + side)
+      // The long groove between the temporal lobe and the rest.
+      const t = Math.min(1, Math.max(0, (0.62 - x) / 0.92))
+      const sylvian = Math.abs(dz) > 0.35 ? Math.exp(-(((y - (-0.17 + 0.26 * t)) / 0.035) ** 2)) * (x < 0.66 && x > -0.34 ? 1 : 0) : 0
+      const part = dy > -0.1 ? Math.exp(-((z / 0.03) ** 2)) : 0
+      const light = f * (1 - 0.95 * sylvian) * (1 - 0.95 * part)
+      const k = 0.94 + 0.07 * f - 0.05 * sylvian
+      best = [x * k, -y * k - UP, z * k, 0.0052, ...mixc(mixc(deep, lilac, Math.min(1, f * 1.4)), pink, Math.max(0, f - 0.75) * 2), 0.05 + 0.85 * Math.pow(light, 1.6)]
+      if (r() < 0.12 + light) break
+    }
+    return best
   })
 }
 
@@ -327,14 +278,25 @@ function truck(n: number): ArrayBuffer {
   })
 }
 
-const dust = (n: number) =>
-  pack(n, 71, r => [r() * 2.6 - 1.3, r() * 2.6 - 1.3, gauss(r) * 0.7, 0.0016 + r() * 0.0012, ...IVORY, 0])
+/** The quiet opening: fine lines of one neutral colour, like a signal seen from the side. */
+const wave = (n: number) =>
+  pack(n, 81, r => {
+    const line = Math.floor(r() * 44) / 43
+    const x = r() * 3 - 1.5
+    const z = line * 1.5 - 0.75
+    const y = 0.13 * Math.sin(x * 2.1 + line * 2.6) + 0.07 * Math.sin(x * 4.3 - line * 4.1) + (line - 0.5) * 0.62
+    const ends = Math.min(1, (1.5 - x) * 1.6) * Math.min(1, Math.max(0, (x + 1.35) * 0.9))
+    return [x, y, z, 0.0026, ...IVORY, 0.3 * ends * (0.35 + 0.65 * Math.sin(line * Math.PI))]
+  })
 
-export const build: Record<Exclude<Scene, 'portrait'>, (n: number) => ArrayBuffer> = {
-  map, uzhavan: leaf, neuro: scans, driver: eye, yamini: land, kavya: truck, dust,
+const dust = (n: number) =>
+  pack(n, 71, r => [r() * 2.6 - 1.3, r() * 2.6 - 1.3, gauss(r) * 0.7, 0.0016 + r() * 0.0012, ...IVORY, r() < 0.16 ? 0.16 : 0])
+
+export const build: Record<Exclude<Scene, 'orb' | 'galaxy' | 'uzhavan'>, (n: number) => ArrayBuffer> = {
+  wave, neuro: brain, driver: eye, yamini: land, kavya: truck, dust,
 }
 
 /** Half-extents each shape needs, used to fit it into its slot. */
 export const extent: Record<Scene, [number, number]> = {
-  portrait: [0.622, 1], map: [1.05, 1.05], uzhavan: [1.05, 1.05], neuro: [1.12, 1.05], driver: [1.12, 0.8], yamini: [1.3, 0.6], kavya: [1.15, 0.72], dust: [1, 1],
+  wave: [1.35, 0.6], orb: [1.1, 1.1], galaxy: [1.45, 1], uzhavan: [1.12, 1.22], neuro: [1.08, 0.92], driver: [1.12, 0.8], yamini: [1.3, 0.6], kavya: [1.15, 0.72], dust: [1, 1],
 }

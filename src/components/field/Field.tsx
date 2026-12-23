@@ -2,19 +2,19 @@
 
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
+import { toField } from '@/components/assistant/forms'
+import { makeBloom } from '@/lib/bloom'
 import { makeProgram } from '@/lib/gl'
-import { brain, brainPlace } from './brain'
-import { build, extent, photoPoints, portrait, STRIDE, type Scene } from './shapes'
+import { build, extent, STRIDE, type Scene } from './shapes'
 
 // One set of points for the whole site. Any element with data-field="<scene>" is a slot: the points form that
 // scene inside it, and travel to the next slot as the page scrolls or the route changes. Raw WebGL2, no library.
 
-export const ASK_EVENT = 'ajai:asked'
-// Kept here as well as sent, so an answer opened from a shared link is not missed if this component starts later.
-let askedNow = false
-export const setAsked = (asked: boolean) => {
-  askedNow = asked
-  window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: asked }))
+const MAKE: Record<Scene, (n: number) => ArrayBuffer> = {
+  ...build,
+  orb: n => toField('orb', n),
+  uzhavan: n => toField('leaf', n),
+  galaxy: n => toField('galaxy', n),
 }
 
 const VERT = `#version 300 es
@@ -24,13 +24,27 @@ layout(location=6) in float aW; layout(location=7) in float bW;
 uniform vec4 uA, uB;      // slot: centre x, centre y, scale (css px), yaw
 uniform vec4 uExtra;      // squash A, squash B, alpha A, alpha B
 uniform vec4 uPtr;        // pointer x, y, strength, dpr
-uniform vec2 uRes, uTilt; uniform float uF, uT;
-out vec4 vC;
+uniform vec2 uRes, uTilt, uWob, uSway, uSolid; uniform float uF, uT, uGain;
+out vec3 vC;
 float hash(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
 // Light travelling along a path: bright at the head, with a tail behind it.
 float pulse(float at){ return at < 0.0 ? 0.0 : exp(-fract(uT * 0.13 - at) * 7.0); }
-vec3 place(vec3 p, vec4 slot, float squash, float tilt, out float k){
+vec3 drift(vec3 p){
+  return vec3(sin(p.y * 2.3 + uT * 0.5) + sin(p.z * 3.7 - uT * 0.34), sin(p.z * 2.1 + uT * 0.43) + sin(p.x * 3.3 + uT * 0.29), sin(p.x * 2.6 - uT * 0.38) + sin(p.y * 3.1 + uT * 0.47)) * 0.5;
+}
+// A solid shape hides its far side. The scan line lights the slice it is passing through.
+const float SCAN = 0.55;
+float body(vec3 p, float w, vec4 slot, float solid){
+  if (solid < 0.5) return 1.0;
+  float scan = exp(-pow((p.x - sin(uT * SCAN) * 1.02) / 0.022, 2.0));
+  if (w < -1.5) return scan * 2.6;
+  float facing = -normalize(p * vec3(1.0, 1.4, 1.35)).x * -sin(slot.w) + normalize(p * vec3(1.0, 1.4, 1.35)).z * cos(slot.w);
+  return mix(0.03, 1.0, smoothstep(-0.12, 0.4, facing)) + scan * 1.6;
+}
+vec3 place(vec3 p, vec4 slot, float squash, float tilt, float wob, float sway, out float k){
   p.y *= squash;
+  if (wob > 0.0) { vec3 d = drift(p * 1.15); p += wob * (d * 0.13 + normalize(p + 1e-4) * d.x * d.y * 0.2); }
+  p.z += sway * 0.075 * sin(uT * 0.8 + p.x * 1.6 - p.y * 1.1);
   float c = cos(slot.w), s = sin(slot.w);
   p = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
   float ct = cos(tilt), st = sin(tilt);
@@ -43,7 +57,7 @@ void main(){
   float f = clamp(uF * 1.7 - r * 0.7, 0.0, 1.0);
   f = f * f * (3.0 - 2.0 * f);
   float ka, kb;
-  vec3 a = place(aP, uA, uExtra.x, uTilt.x, ka), b = place(bP, uB, uExtra.y, uTilt.y, kb);
+  vec3 a = place(aP, uA, uExtra.x, uTilt.x, uWob.x, uSway.x, ka), b = place(bP, uB, uExtra.y, uTilt.y, uWob.y, uSway.y, kb);
   vec2 p = mix(a.xy, b.xy, f);
   // In flight the points swirl along a slow current instead of moving in straight lines.
   float m = sin(f * 3.14159);
@@ -59,21 +73,22 @@ void main(){
   gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
   float size = mix(aS * uA.z * ka, bS * uB.z * kb, f);
   float glow = mix(pulse(aW), pulse(bW), f) * (1.0 - m);
-  float px = max(size, 1.05) * uPtr.w * (1.0 + 1.5 * glow);
-  gl_PointSize = px * (1.0 - 0.25 * m);
-  vC = mix(vec4(aC.rgb, aC.a * uExtra.z), vec4(bC.rgb, bC.a * uExtra.w), f);
-  vC = mix(vC, vec4(1.0, 0.97, 0.9, 1.0), glow);
+  float px = clamp(size, 1.0, 3.4) * uPtr.w;
+  // Points away from the middle depth go soft, and those far behind fade.
+  float z = mix(a.z, b.z, f);
+  float blur = clamp(abs(z - 0.2) - 0.4, 0.0, 1.4);
+  float wide = px * (1.0 + 1.5 * blur) * (1.0 + 0.5 * glow);
+  gl_PointSize = wide * 1.6;
+  float la = body(aP, aW, uA, uSolid.x), lb = body(bP, bW, uB, uSolid.y);
+  vec4 c = mix(vec4(aC.rgb, aC.a * uExtra.z * la), vec4(bC.rgb, bC.a * uExtra.w * lb), f);
+  float near = exp(-l * l / 12000.0) * uPtr.z;
+  vC = pow(c.rgb, vec3(2.2)) * c.a * 1.5 * uGain * (px * px) / (wide * wide) * mix(0.35, 1.0, smoothstep(-1.4, 0.6, z)) * (1.0 + 2.6 * glow + 0.5 * m + near * 1.2) * (0.84 + 0.16 * sin(uT * (1.0 + r * 2.0) + r * 40.0));
 }`
 
 const FRAG = `#version 300 es
 precision mediump float;
-in vec4 vC; out vec4 o;
-void main(){
-  float d = length(gl_PointCoord - 0.5);
-  float a = vC.a * (1.0 - smoothstep(0.36, 0.52, d));
-  if (a < 0.01) discard;
-  o = vec4(vC.rgb * a, a);
-}`
+in vec3 vC; out vec4 o;
+void main(){ o = vec4(vC * smoothstep(1.0, 0.25, length(gl_PointCoord - 0.5) * 2.0), 1.0); }`
 
 interface Slot {
   scene: Scene
@@ -88,25 +103,6 @@ const LAND_YAW = -0.5
 const smooth = (t: number) => t * t * (3 - 2 * t)
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t))
 
-/** The photo, scaled so that it uses nearly all of the available points. */
-async function readPhoto(points: number): Promise<ImageData> {
-  const img = new Image()
-  img.src = '/portrait/field.webp'
-  await img.decode()
-  const c = document.createElement('canvas')
-  const x = c.getContext('2d', { willReadFrequently: true })!
-  const at = (scale: number) => {
-    c.width = Math.round(img.naturalWidth * scale)
-    c.height = Math.round(img.naturalHeight * scale)
-    x.imageSmoothingQuality = 'high'
-    x.drawImage(img, 0, 0, c.width, c.height)
-    return x.getImageData(0, 0, c.width, c.height)
-  }
-  const full = at(1)
-  const scale = Math.sqrt((points * 0.96) / photoPoints(full))
-  return scale < 1 ? at(scale) : full
-}
-
 export default function Field() {
   const ref = useRef<HTMLCanvasElement>(null)
   const rescan = useRef<() => void>(() => {})
@@ -119,17 +115,20 @@ export default function Field() {
     const gl = canvas?.getContext('webgl2', { alpha: true, antialias: false, powerPreference: 'high-performance' })
     if (!canvas || !gl) return
 
-    const made = makeProgram(gl, VERT, FRAG, ['uA', 'uB', 'uExtra', 'uTilt', 'uPtr', 'uRes', 'uF', 'uT'])
-    if (!made) return
+    const made = makeProgram(gl, VERT, FRAG, ['uA', 'uB', 'uExtra', 'uTilt', 'uWob', 'uSway', 'uSolid', 'uGain', 'uPtr', 'uRes', 'uF', 'uT'])
+    const bloom = makeBloom(gl)
+    if (!made || !bloom) return
     const { program, u: U } = made
-    gl.useProgram(program)
-    gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    const vao = gl.createVertexArray()
 
     const root = document.documentElement
     const reducedQ = window.matchMedia('(prefers-reduced-motion: reduce)')
     let reduced = reducedQ.matches
-    const N = window.innerWidth < 768 ? 30000 : 80000
+    const N = window.innerWidth < 768 ? 26000 : 70000
+    let count = N
+    let frames = 0
+    let slow = 0
+    let sharp = Math.min(window.devicePixelRatio || 1, 1.75)
     const buffers: Partial<Record<Scene, WebGLBuffer>> = {}
     const upload = (scene: Scene, data: ArrayBuffer) => {
       const b = gl.createBuffer()!
@@ -140,7 +139,6 @@ export default function Field() {
     }
 
     let anchors: { scene: Scene; el: HTMLElement }[] = []
-    let asked = false
     let jump: { from: Slot; at: number } | null = null
     let current: Slot | null = null
     let w = 0
@@ -156,11 +154,6 @@ export default function Field() {
     const slotOf = (a: { scene: Scene; el: HTMLElement }): Slot => {
       if (a.scene === 'dust') return { scene: 'dust', x: w / 2, y: h / 2, s: Math.max(w, h) / 2 }
       const r = a.el.getBoundingClientRect()
-      if (a.scene === 'portrait' && asked) {
-        const top = a.el.closest('section')!.getBoundingClientRect().top
-        const p = brainPlace(w, window.innerHeight)
-        return { scene: 'map', x: p.x, y: top + p.y, s: p.s }
-      }
       const [ex, ey] = extent[a.scene]
       // 1.7 / 1.9 is the perspective factor at depth zero.
       return { scene: a.scene, x: r.left + r.width / 2, y: r.top + r.height / 2, s: Math.min(r.width / (2 * ex), r.height / (2 * ey)) / (1.7 / 1.9) }
@@ -174,8 +167,7 @@ export default function Field() {
       let above: Near | undefined
       let below: Near | undefined
       for (const a of anchors) {
-        // While an answer shows, the hero's slot is the whole hero: on phones the portrait itself is hidden.
-        const r = (a.scene === 'portrait' && asked ? a.el.closest('section')! : a.el).getBoundingClientRect()
+        const r = a.el.getBoundingClientRect()
         if (!r.width) continue
         // Stacked phone layouts hold each shape longer, so points are not in flight across the text.
         const pad = a.scene === 'dust' ? 0 : r.height * (w < 768 ? -0.12 : 0.36)
@@ -198,26 +190,26 @@ export default function Field() {
 
     const yaw = (s: Slot) => {
       const lean = ptr.yaw
-      if (s.scene === 'map') return brain.yaw
-      if (reduced) return s.scene === 'neuro' ? 0.45 : s.scene === 'kavya' ? -0.5 : s.scene === 'yamini' ? LAND_YAW : 0
+      if (reduced) return s.scene === 'neuro' ? -0.45 : s.scene === 'kavya' ? -0.5 : s.scene === 'yamini' ? LAND_YAW : 0
       switch (s.scene) {
-        case 'portrait': return lean * 0.28
-        case 'uzhavan': return Math.sin(time * 0.35) * 0.45 + lean * 0.3
-        case 'neuro': return 0.42 + Math.sin(time * 0.4) * 0.4 + lean * 0.3
+        case 'orb': return Math.sin(time * 0.33) * 0.3 + lean * 0.3
+        case 'galaxy': return time * 0.1
+        case 'uzhavan': return -0.3 + Math.sin(time * 0.35) * 0.45 + lean * 0.3
+        case 'neuro': return -0.45 + Math.sin(time * 0.3) * 0.4 + lean * 0.4
         case 'driver': return lean * 0.7
         case 'yamini': return LAND_YAW + Math.sin(time * 0.16) * 0.12 + lean * 0.15
         case 'kavya': return -0.55 + Math.sin(time * 0.3) * 0.3 + lean * 0.4
         default: return time * 0.01
       }
     }
-    const tilt = (s: Slot) => (s.scene === 'map' ? brain.pitch : s.scene === 'yamini' ? -0.62 : 0)
+    const tilt = (s: Slot) => (s.scene === 'yamini' ? -0.62 : s.scene === 'neuro' ? -0.2 : s.scene === 'galaxy' ? -0.95 : 0)
     const squash = (s: Slot) => {
       if (s.scene !== 'driver' || reduced) return 1
       const t = time % 4.6
       return t < 0.34 ? 1 - 0.9 * Math.sin((t / 0.34) * Math.PI) : 1
     }
-    // With reduced motion the photo itself stays; the points only draw still shapes.
-    const alpha = (s: Slot) => (s.scene === 'portrait' && reduced ? 0 : 1)
+    const wob = (s: Slot) => (s.scene === 'orb' ? 1 : s.scene === 'wave' ? 0.6 : 0)
+    const sway = (s: Slot) => (s.scene === 'uzhavan' ? 1 : 0)
 
     const attach = (scene: Scene, base: number, path: number) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, (buffers[scene] ?? buffers.dust)!)
@@ -233,7 +225,14 @@ export default function Field() {
 
     const draw = (now: number) => {
       raf = 0
-      if (!alive || document.hidden || !w || !buffers.dust) return
+      if (!alive || document.hidden || !w || !buffers.dust || (root.classList.contains('ai-open') && shown > 0)) return
+      // A slow computer gets fewer points, then fewer pixels.
+      frames++
+      if (now - last > 27) slow++
+      if (frames === 90) {
+        if (slow > 40 && !reduced) { if (count === N) count = Math.round(N / 2); else if (sharp > 1) { sharp = 1; resize() } }
+        frames = slow = 0
+      }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
       if (!reduced) {
@@ -257,20 +256,25 @@ export default function Field() {
       if (!jump) current = f < 0.5 ? a : b
 
       const fade = reduced ? 1 : shown
-      gl.viewport(0, 0, canvas.width, canvas.height)
-      gl.clearColor(0, 0, 0, 0)
-      gl.clear(gl.COLOR_BUFFER_BIT)
+      bloom.begin()
+      gl.useProgram(program)
+      gl.bindVertexArray(vao)
       attach(a.scene, 0, 6)
       attach(b.scene, 3, 7)
       gl.uniform4f(U.uA, a.x, a.y, a.s, yaw(a))
       gl.uniform4f(U.uB, b.x, b.y, b.s, yaw(b))
-      gl.uniform4f(U.uExtra, squash(a), squash(b), alpha(a) * fade, alpha(b) * fade)
+      gl.uniform4f(U.uExtra, squash(a), squash(b), 1, 1)
+      gl.uniform2f(U.uWob, wob(a), wob(b))
+      gl.uniform2f(U.uSway, sway(a), sway(b))
+      gl.uniform2f(U.uSolid, a.scene === 'neuro' ? 1 : 0, b.scene === 'neuro' ? 1 : 0)
+      gl.uniform1f(U.uGain, (w < 768 ? 0.5 : 0.42) * (N / count))
       gl.uniform2f(U.uTilt, tilt(a), tilt(b))
       gl.uniform4f(U.uPtr, ptr.x, ptr.y, reduced ? 0 : ptr.power, dpr)
       gl.uniform2f(U.uRes, w, h)
       gl.uniform1f(U.uF, f)
       gl.uniform1f(U.uT, reduced ? 0 : time)
-      gl.drawArrays(gl.POINTS, 0, N)
+      gl.drawArrays(gl.POINTS, 0, count)
+      bloom.finish(fade)
       if (!reduced) raf = requestAnimationFrame(draw)
     }
     const wake = () => {
@@ -278,7 +282,7 @@ export default function Field() {
     }
 
     const resize = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.75)
+      dpr = sharp
       w = canvas.clientWidth
       h = canvas.clientHeight
       canvas.width = Math.round(w * dpr)
@@ -291,14 +295,12 @@ export default function Field() {
     }
     rescan.current = () => {
       anchors = [...document.querySelectorAll<HTMLElement>('[data-field]')].map(el => ({ el, scene: el.dataset.field as Scene }))
-      asked = askedNow
       go()
     }
-    const onAsk = (e: Event) => {
-      const next = (e as CustomEvent<boolean>).detail
-      if (next === asked) return
-      asked = next
-      go()
+    // The assistant asks for the light on screen when it takes the page apart.
+    const onSnap = (e: Event) => {
+      draw(performance.now())
+      ;(e as CustomEvent<CanvasRenderingContext2D>).detail.drawImage(canvas, 0, 0, w, h)
     }
     const onMove = (e: PointerEvent) => {
       const speed = Math.hypot(e.movementX, e.movementY)
@@ -309,45 +311,37 @@ export default function Field() {
     }
     const onReduced = () => {
       reduced = reducedQ.matches
-      root.classList.toggle('field-on', !reduced && !!buffers.portrait)
       wake()
     }
     const onLost = (e: Event) => {
       e.preventDefault()
       alive = false
-      root.classList.remove('field-on')
     }
 
-    upload('dust', build.dust(N))
+    upload('dust', MAKE.dust(N))
     const ro = new ResizeObserver(resize)
     ro.observe(canvas)
     rescan.current()
     window.addEventListener('scroll', wake, { passive: true })
     window.addEventListener('pointermove', onMove, { passive: true })
-    window.addEventListener(ASK_EVENT, onAsk)
+    window.addEventListener('field:snap', onSnap)
+    window.addEventListener('ai-open', wake)
     document.addEventListener('visibilitychange', wake)
     reducedQ.addEventListener('change', onReduced)
     canvas.addEventListener('webglcontextlost', onLost)
 
     // Shapes are built one per frame gap, nearest first, so nothing blocks the page.
-    const first = anchors.find(a => a.scene in build)?.scene
-    const queue = (Object.keys(build) as Exclude<Scene, 'portrait'>[]).filter(s => s !== 'dust').sort((x, y) => Number(y === first) - Number(x === first))
+    const first = anchors.find(a => a.scene in MAKE)?.scene
+    const queue = (Object.keys(MAKE) as Scene[]).filter(s => s !== 'dust').sort((x, y) => Number(y === first) - Number(x === first))
     let timer = 0
     const nextShape = () => {
       const scene = queue.shift()
       if (!scene || !alive) return
-      upload(scene, build[scene](N))
+      upload(scene, MAKE[scene](N))
+      if (scene === first) shown = 0
       timer = window.setTimeout(nextShape, 30)
     }
-    readPhoto(N)
-      .then(img => {
-        if (!alive) return
-        upload('portrait', portrait(N, img))
-        shown = 0
-        if (!reduced) root.classList.add('field-on')
-      })
-      .catch(() => {})
-      .finally(nextShape)
+    nextShape()
 
     return () => {
       alive = false
@@ -355,15 +349,17 @@ export default function Field() {
       clearTimeout(timer)
       ro.disconnect()
       rescan.current = () => {}
-      root.classList.remove('field-on')
       window.removeEventListener('scroll', wake)
       window.removeEventListener('pointermove', onMove)
-      window.removeEventListener(ASK_EVENT, onAsk)
+      window.removeEventListener('field:snap', onSnap)
+      window.removeEventListener('ai-open', wake)
       document.removeEventListener('visibilitychange', wake)
       reducedQ.removeEventListener('change', onReduced)
       canvas.removeEventListener('webglcontextlost', onLost)
       Object.values(buffers).forEach(b => gl.deleteBuffer(b))
       gl.deleteProgram(program)
+      gl.deleteVertexArray(vao)
+      bloom.dispose()
     }
   }, [])
 

@@ -123,7 +123,7 @@ export default function Inspector() {
               {run?.model && <>{run.backup ? 'The first choice was busy, so ' : ''}{MODEL[run.model] ?? run.model}{run.firstMs ? ` started after ${s(run.firstMs)}` : ' is reading'}{run.totalMs ? ` and finished in ${s(run.totalMs)}` : ''}.</>}
             </Step>
             <Step title="Check the sources" state={a ? (a.invented.length ? 'bad' : 'good') : live(false, run?.totalMs)}>
-              {a && (a.invented.length ? `Removed ${a.invented.length} source ${a.invented.length === 1 ? 'link' : 'links'} it was never given.` : a.cited.length ? `All ${a.cited.length} cited ${a.cited.length === 1 ? 'note is' : 'notes are'} real.` : 'It cited no notes, which is normal for a refusal.')}
+              {a && (a.invented.length ? `Removed ${a.invented.length} source ${a.invented.length === 1 ? 'link' : 'links'} it was never given.` : a.cited.length ? (a.cited.length === 1 ? 'The note it cited is real.' : `All ${a.cited.length} notes it cited are real.`) : 'It cited no notes, which is normal for a refusal.')}
             </Step>
             <Step title="Check the numbers" state={a ? (a.strayNumbers.length ? 'bad' : 'good') : live(false, run?.totalMs)}>
               {a && (a.strayNumbers.length ? `Not found in the notes: ${a.strayNumbers.join(', ')}. Treat ${a.strayNumbers.length === 1 ? 'it' : 'them'} with care.` : a.echoed.length ? `${a.echoed.join(', ')} came from your question, not from my notes.` : 'Every number is in the notes it was given.')}
@@ -135,7 +135,7 @@ export default function Inspector() {
           <div className="min-w-0" aria-live="off">
             {run?.text ? (
               <div className="ai !bg-transparent text-[clamp(1.1rem,1.5vw,1.3rem)] leading-[1.6]">
-                <AnswerText text={tidy(run.text)} cited={cited} writing={busy && !run.totalMs} onLeave={() => {}} />
+                <AnswerText text={tidy(run.text)} cited={cited} writing={busy && !run.totalMs} />
               </div>
             ) : (
               <p className="m-0 text-[clamp(1.4rem,2.3vw,2.1rem)] font-semibold leading-[1.25] tracking-[-0.02em] text-[rgba(244,241,234,0.62)]">{busy ? 'Working on it.' : 'The answer appears here, with its sources.'}</p>

@@ -6,11 +6,11 @@ import { screenshots } from '@/data/screenshots'
 import { worldTheme } from '@/data/worlds'
 import LiveMap from '@/components/worlds/yamini/LiveMap'
 
-// Each project gets a pinned scene. The particles on the other side of the text form its shape.
+// Each project gets a pinned scene. The light on the other side of the text forms its shape.
 
 const NOTE: Record<ProjectId, ReactNode> = {
   uzhavan: 'My leaf model scored 1.00 on familiar photos and 0.48 on photos from another region. I kept it switched off.',
-  neuro: 'Each tile stands for 1% of the public test set. The lilac 67% had a near-copy in the training data.',
+  neuro: '67% of the public test images had a near-copy in the training data. I rebuilt the split and ran every experiment again.',
   driver: 'Six points around the eye decide if a driver is falling asleep. Turn on your camera and test it. The video never leaves your browser.',
   yamini: 'Live tracking for a field team. My algorithm turns noisy GPS into a clean route, finds each stop, and says so when the signal is lost.',
   kavya: 'Trips, vehicles, GPS, documents and billing for a transport company, in one platform.',
@@ -43,7 +43,7 @@ export default function WorkList({ standalone = false }: { standalone?: boolean 
                     <LiveMap className="relative -mx-[6vw] h-[64svh] md:absolute md:inset-0 md:mx-0 md:h-auto" />
                   </>
                 ) : (
-                  <div data-field={p.id} aria-hidden="true" className={`h-[46svh] md:h-[78svh] ${flip ? '' : 'md:order-2'}`} />
+                  <div data-field={p.id} aria-hidden="true" className={`h-[48svh] md:h-[94svh] ${flip ? 'md:-ml-[6vw]' : 'md:order-2 md:-mr-[6vw]'}`} />
                 )}
                 <div className={wide ? 'pointer-events-none relative mt-8 md:mt-0 md:max-w-[560px] md:pt-[16svh] [&_a]:pointer-events-auto' : 'md:pb-[70px]'}>
                   <p className="m-0 text-[17px]" style={{ color: worldTheme[p.id].accent }}>

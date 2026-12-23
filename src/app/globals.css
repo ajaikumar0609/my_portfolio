@@ -86,8 +86,6 @@ p { color: rgba(244,241,234,0.7); }
 
 /* ---- Particle field: everything readable sits above it ---- */
 main { position: relative; z-index: 1; }
-.field-photo { transition: opacity 0.9s ease; }
-.field-on .field-photo { opacity: 0; }
 
 body { transition: background-color 0.9s ease; }
 body:has([data-world='uzhavan']) { background: #0a0803; }
@@ -153,28 +151,14 @@ body:has([data-world='kavya']) { background: #04070d; }
 
 /* ---- Assistant ---- */
 .ai {
-  --ai-surface: #10110f; --ai-raised: #191b18; --ai-text: #f4f1ea; --ai-dim: #a3a69d; --ai-accent: #b5ff55; --ai-line: #30332d;
+  --ai-surface: #080907; --ai-raised: #191b18; --ai-text: #f4f1ea; --ai-dim: #a3a69d; --ai-accent: #b5ff55; --ai-line: #30332d;
   color: var(--ai-text);
 }
-/* The orbital core: two thin rings, one travelling light, a slow breath. Thinking adds a second, quicker light. */
-.core { position: relative; display: inline-block; flex-shrink: 0; perspective: 400px; }
-.core > * { position: absolute; inset: 0; border-radius: 50%; }
-.core-glow {
-  background: radial-gradient(circle, rgba(181, 255, 85, 0.95) 0 9%, rgba(181, 255, 85, 0.34) 20%, rgba(181, 255, 85, 0.1) 42%, transparent 66%);
-  animation: core-breathe 4s ease-in-out infinite; transition: filter 180ms;
-}
-.core-tilt { transform-style: preserve-3d; }
-.core-tilt:nth-child(2) { transform: rotateZ(-24deg) rotateX(68deg); }
-.core-tilt:nth-child(3) { transform: rotateZ(48deg) rotateX(72deg); }
-.core-ring { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(244, 241, 234, 0.5); animation: core-spin 12s linear infinite; }
-.core-tilt:nth-child(3) .core-ring { border-color: rgba(181, 255, 85, 0.55); animation-direction: reverse; }
-.core-dot { position: absolute; left: 50%; top: 0; width: 14%; height: 14%; min-width: 4px; min-height: 4px; translate: -50% -50%; border-radius: 50%; background: var(--ai-accent, #b5ff55); box-shadow: 0 0 8px 1px rgba(181, 255, 85, 0.9); }
-.core-fast { opacity: 0; transform: rotateZ(-24deg) rotateX(68deg); transition: opacity 300ms; }
-.core-fast > span { display: block; width: 100%; height: 100%; animation: core-spin 1.8s linear infinite; }
-.core-busy .core-fast { opacity: 1; }
-.core-busy .core-glow, .ai-launcher:hover .core-glow { filter: brightness(1.6); }
-@keyframes core-spin { to { transform: rotate(360deg); } }
-@keyframes core-breathe { 50% { transform: scale(1.14); opacity: 0.78; } }
+.spark { flex-shrink: 0; overflow: visible; }
+.spark g { transform-origin: 0 0; animation: spark-turn 16s linear infinite; }
+.spark circle:first-child { filter: drop-shadow(0 0 5px rgba(181, 255, 85, 0.8)); }
+.spark-busy g { animation-duration: 2.4s; }
+@keyframes spark-turn { to { transform: rotate(360deg); } }
 
 .ai-launcher { transition: transform 180ms ease-out, filter 180ms ease-out; }
 .ai-launcher:hover { transform: translateY(-3px); filter: drop-shadow(0 8px 22px rgba(181, 255, 85, 0.28)); }
@@ -183,13 +167,23 @@ body:has([data-world='kavya']) { background: #04070d; }
 .ai :focus-visible { outline: 2px solid var(--ai-accent); outline-offset: 2px; }
 .ai textarea:focus-visible { outline: none; }
 
-/* The edge lights up last, once the panel has settled. */
-.ai-edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1px solid var(--ai-line); }
-.ai-edge::after {
-  content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid rgba(181, 255, 85, 0.6);
-  box-shadow: 0 0 40px rgba(181, 255, 85, 0.16); mask: linear-gradient(200deg, #000, transparent 46%);
-  animation: ai-fade 500ms 320ms ease-out both;
+.ai-in { animation: ai-fade 700ms ease-out 250ms both; }
+/* The page fades under its own light, then the light leaves. */
+.ai-dusk { animation: ai-fade 420ms ease-out both; }
+.ai-dusk ~ header, .ai-dusk ~ div .ai-in, .ai-dusk ~ div form { animation: ai-fade 700ms ease-out 1100ms both; }
+.ai-lead { font-size: 1.4em; font-weight: 500; line-height: 1.3; letter-spacing: -0.02em; text-wrap: pretty; }
+.ai-topic { background: none; color: var(--ai-text); text-shadow: 0 0 14px #050604, 0 0 6px #050604; transition: color 180ms, opacity 300ms !important; }
+.ai-topic:hover { color: var(--c); }
+.ai-shade { background: linear-gradient(to bottom, transparent 30%, rgba(5, 6, 4, 0.82) 42%); }
+@media (min-width: 768px) {
+  .ai-lead { font-size: 1.75em; line-height: 1.22; }
+  .ai-shade { background: linear-gradient(to right, rgba(5, 6, 4, 0.72) 38%, transparent 58%); }
 }
+.ai-cite { display: inline-flex; align-items: center; justify-content: center; min-width: 21px; height: 21px; margin-left: 5px; padding: 0 5px; border-radius: 99px; vertical-align: 0.08em; font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); text-decoration: none; position: relative; }
+.ai-cite::after { content: ''; position: absolute; inset: -8px -3px; }
+.ai-cite:hover, .ai-cite-on { background: var(--c); color: #050505; }
+.ai-words { transition: background-size 420ms cubic-bezier(0.22, 1, 0.36, 1); background: linear-gradient(var(--c, transparent), var(--c, transparent)) 0 100% / 0 1.5px no-repeat; }
+.ai-backed { background-size: 100% 1.5px; }
 @keyframes ai-fade { from { opacity: 0; } }
 .ai-caret::after { content: ''; display: inline-block; width: 8px; height: 1.05em; margin-left: 4px; vertical-align: -0.16em; background: var(--ai-accent); animation: ai-blink 1.1s ease-in-out infinite; }
 @keyframes ai-blink { 50% { opacity: 0.15; } }
@@ -200,9 +194,10 @@ body:has([data-world='kavya']) { background: #04070d; }
 @keyframes tour-fill { from { transform: scaleX(0); } }
 .tour-fill { animation: tour-fill linear both; }
 .inside-now { animation: ai-dot 1.2s ease-in-out infinite; }
-@media (min-width: 768px) { .ai-panel { transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1); } }
+.ai-scroll { scrollbar-width: thin; scrollbar-color: var(--ai-line) transparent; mask: linear-gradient(transparent, #000 14px, #000 calc(100% - 22px), transparent); }
 @media (prefers-reduced-motion: reduce) {
-  .core *, .core-fast > span, .ai-edge::after, .ai-caret::after, .ai-dots i, .inside-now { animation: none; }
-  .ai-panel, .ai-launcher { transition: none; }
+  .spark g, .ai-in, .ai-dusk, .ai-caret::after, .ai-dots i, .inside-now { animation: none; }
+  .ai-words { transition: none; }
+  .ai-launcher { transition: none; }
   .ai-launcher:hover { transform: none; }
 }
