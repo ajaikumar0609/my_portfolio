@@ -12,7 +12,7 @@ export default function JsonLd() {
         name: person.name,
         url: SITE_URL,
         image: `${SITE_URL}/ajai-kumar.jpg`,
-        jobTitle: 'Backend / Software Engineer',
+        jobTitle: 'AI Engineer',
         description: SITE_DESCRIPTION,
         sameAs: [person.github, person.linkedin],
       },

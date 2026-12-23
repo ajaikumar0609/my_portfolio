@@ -1,13 +1,8 @@
-import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/meta'
 import AboutSection from '@/components/AboutSection'
 import ExperienceSection from '@/components/ExperienceSection'
 
-export const metadata: Metadata = {
-  title: 'About',
-  alternates: { canonical: '/about' },
-  description:
-    'Ajai Kumar: Computer Science and Artificial Intelligence at Karunya Institute of Technology and Sciences, building backend systems and intelligent applications.',
-}
+export const metadata = pageMeta('/about', 'About', 'Ajai Kumar is an AI engineer and a final-year Computer Science and AI student at Karunya Institute of Technology and Sciences.')
 
 export default function AboutPage() {
   return (

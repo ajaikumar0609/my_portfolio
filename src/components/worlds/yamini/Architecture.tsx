@@ -68,9 +68,9 @@ export default function Architecture() {
                 const d = `M${x1} ${y1} L${x2} ${y2}`
                 return (
                   <g key={`${a}-${b}`} style={{ opacity: on ? 1 : 0.18, transition: 'opacity 0.25s' }}>
-                    <path d={d} stroke={sel && on ? '#B8FF3D' : '#F4F1EA'} strokeOpacity={sel && on ? 0.9 : 0.28} strokeWidth="1" fill="none" />
+                    <path d={d} stroke={sel && on ? '#FF9B6A' : '#F4F1EA'} strokeOpacity={sel && on ? 0.9 : 0.28} strokeWidth="1" fill="none" />
                     {!reduced && (
-                      <circle r="2.6" fill="#B8FF3D">
+                      <circle r="2.6" fill="#FF9B6A">
                         <animateMotion dur="2.6s" begin={`${(i % 5) * 0.5}s`} repeatCount="indefinite" path={d} />
                       </circle>
                     )}

@@ -52,7 +52,7 @@ export default function Cursor() {
         const text = next ? cursorLabel[next] : ''
         chip.textContent = text
         chip.style.opacity = text ? '1' : '0'
-        dot.style.background = next ? '#B8FF3D' : '#F4F1EA'
+        dot.style.background = next ? '#F4F1EA' : '#F4F1EA'
       }
       queue()
     }
@@ -115,7 +115,7 @@ export default function Cursor() {
           letterSpacing: '0.18em',
           color: '#F4F1EA',
           background: 'rgba(5,5,5,0.88)',
-          border: '1px solid rgba(184,255,61,0.35)',
+          border: '1px solid rgba(244,241,234,0.35)',
         }}
       />
     </>

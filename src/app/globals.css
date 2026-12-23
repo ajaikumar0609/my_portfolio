@@ -10,10 +10,6 @@
   --muted: rgba(244,241,234,0.5);
   --border: rgba(244,241,234,0.12);
   --surface: #0d0d0d;
-  --hero-name-size: clamp(5rem, min(23vw, 24svh), 17rem);
-  --world-yamini: #070b06;
-  --world-kavya: #05080f;
-  --world-uzhavan: #0b0904;
 }
 
 * {
@@ -37,6 +33,9 @@ body {
 html.has-custom-cursor, html.has-custom-cursor a, html.has-custom-cursor button, html.has-custom-cursor [role="button"], html.has-custom-cursor canvas { cursor: none; }
 html.has-custom-cursor input, html.has-custom-cursor textarea { cursor: text; }
 
+/* The top layer covers the custom cursor, so dialogs get the native one back */
+html.has-custom-cursor dialog, html.has-custom-cursor dialog a, html.has-custom-cursor dialog button { cursor: auto; }
+
 /* Grain overlay */
 body::before {
   content: '';
@@ -56,97 +55,14 @@ body::before {
   background: #050505;
 }
 ::-webkit-scrollbar-thumb {
-  background: #B8FF3D;
+  background: rgba(244,241,234,0.35);
   border-radius: 2px;
 }
 
 /* Selection */
 ::selection {
-  background: rgba(184,255,61,0.2);
-  color: #B8FF3D;
-}
-
-/* Utility classes */
-.font-mono {
-  font-family: var(--font-ibm-plex-mono);
-}
-
-.text-lime {
-  color: #B8FF3D;
-}
-
-.text-cyan {
-  color: #4DE8FF;
-}
-
-.text-muted {
-  color: rgba(244,241,234,0.55);
-}
-
-.border-system {
-  border-color: rgba(244,241,234,0.08);
-}
-
-/* Section label */
-.section-label {
-  font-family: var(--font-ibm-plex-mono);
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: #B8FF3D;
-}
-
-/* Magnetic elements */
-.magnetic {
-  display: inline-block;
-  transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-/* GPS pulse animation */
-@keyframes gpsPulse {
-  0% { transform: scale(1); opacity: 0.8; }
-  100% { transform: scale(3); opacity: 0; }
-}
-
-/* Crop row animation for Uzhavan */
-@keyframes cropGrow {
-  0% { opacity: 0; transform: scaleX(0); }
-  100% { opacity: 1; transform: scaleX(1); }
-}
-
-/* Typing cursor blink */
-@keyframes cursorBlink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
-}
-
-/* Orbit keyframes */
-@keyframes orbitSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-/* Fade up */
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* Progress bar fill */
-@keyframes fillBar {
-  from { width: 0%; }
-  to { width: 100%; }
-}
-
-/* Route dash animation */
-@keyframes routeDash {
-  to { stroke-dashoffset: 0; }
-}
-
-/* Glow pulse */
-@keyframes glowPulse {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
+  background: rgba(244,241,234,0.25);
+  color: #F4F1EA;
 }
 
 /* Contrast baseline */
@@ -163,10 +79,127 @@ p { color: rgba(244,241,234,0.7); }
 
 /* Visible keyboard focus */
 :focus-visible {
-  outline: 1px solid #B8FF3D;
+  outline: 2px solid #F4F1EA;
   outline-offset: 3px;
 }
 
+
+/* ---- Particle field: everything readable sits above it ---- */
+main { position: relative; z-index: 1; }
+.field-photo { transition: opacity 0.9s ease; }
+.field-on .field-photo { opacity: 0; }
+
+body { transition: background-color 0.9s ease; }
+body:has([data-world='uzhavan']) { background: #0a0803; }
+body:has([data-world='neuro']) { background: #08060d; }
+body:has([data-world='driver']) { background: #0b0606; }
+body:has([data-world='yamini']) { background: #0a0705; }
+body:has([data-world='kavya']) { background: #04070d; }
+
+/* ---- Liquid glass ---- */
+.glass {
+  position: relative;
+  background: rgba(14, 14, 14, 0.76);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    inset 0 0 14px rgba(255, 255, 255, 0.08),
+    0 14px 40px rgba(0, 0, 0, 0.45);
+}
+
+/* ---- Scroll-driven motion: no JavaScript, and content is simply visible where unsupported ---- */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* Headings gain weight as they arrive (Space Grotesk is a variable font) */
+    .gain { animation: gain linear both; animation-timeline: view(); animation-range: entry 10% cover 42%; }
+    /* Screens unfold from lying flat */
+    .unfold { animation: unfold linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; transform-origin: 50% 100%; }
+    .rise { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+  }
+}
+@keyframes gain { from { font-weight: 300; letter-spacing: 0.01em; } }
+@keyframes unfold { from { transform: perspective(1400px) rotateX(38deg) scale(0.82); } }
+@keyframes rise { from { opacity: 0.15; transform: translateY(48px); } }
+
+/* ---- Page changes: the page swaps while the particles keep flying ---- */
+.field { view-transition-name: field; }
+.dock { view-transition-name: dock; }
+::view-transition-group(field) { z-index: 0; animation: none; }
+::view-transition-group(dock) { z-index: 20; }
+::view-transition-old(field) { display: none; }
+::view-transition-new(field) { animation: none; }
+::view-transition-old(.page) { animation: page-out 0.28s ease both; }
+::view-transition-new(.page) { animation: page-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both; }
+/* The new title travels from where the old one was */
+::view-transition-old(.title) { display: none; }
+::view-transition-new(.title) { animation: none; width: auto; height: 100%; }
+::view-transition-group(.title) { animation-duration: 0.8s; animation-timing-function: cubic-bezier(0.65, 0, 0.2, 1); z-index: 10; }
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ---- Live tracking map ---- */
+.live-map { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 84%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 22%, #000 84%, transparent); }
 @media (min-width: 768px) {
-  :root { --hero-name-size: clamp(6rem, min(17vw, 27svh), 17rem); }
+  .live-map { -webkit-mask-image: linear-gradient(to right, transparent 12%, rgba(0, 0, 0, 0.14) 34%, #000 56%); mask-image: linear-gradient(to right, transparent 12%, rgba(0, 0, 0, 0.14) 34%, #000 56%); }
+}
+.scrub { appearance: none; -webkit-appearance: none; background: transparent; cursor: pointer; }
+.scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #f4f1ea; border: 4px solid #ff9b6a; }
+.scrub::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #f4f1ea; border: 4px solid #ff9b6a; }
+
+/* ---- Assistant ---- */
+.ai {
+  --ai-surface: #10110f; --ai-raised: #191b18; --ai-text: #f4f1ea; --ai-dim: #a3a69d; --ai-accent: #b5ff55; --ai-line: #30332d;
+  color: var(--ai-text);
+}
+/* The orbital core: two thin rings, one travelling light, a slow breath. Thinking adds a second, quicker light. */
+.core { position: relative; display: inline-block; flex-shrink: 0; perspective: 400px; }
+.core > * { position: absolute; inset: 0; border-radius: 50%; }
+.core-glow {
+  background: radial-gradient(circle, rgba(181, 255, 85, 0.95) 0 9%, rgba(181, 255, 85, 0.34) 20%, rgba(181, 255, 85, 0.1) 42%, transparent 66%);
+  animation: core-breathe 4s ease-in-out infinite; transition: filter 180ms;
+}
+.core-tilt { transform-style: preserve-3d; }
+.core-tilt:nth-child(2) { transform: rotateZ(-24deg) rotateX(68deg); }
+.core-tilt:nth-child(3) { transform: rotateZ(48deg) rotateX(72deg); }
+.core-ring { display: block; width: 100%; height: 100%; border-radius: 50%; border: 1px solid rgba(244, 241, 234, 0.5); animation: core-spin 12s linear infinite; }
+.core-tilt:nth-child(3) .core-ring { border-color: rgba(181, 255, 85, 0.55); animation-direction: reverse; }
+.core-dot { position: absolute; left: 50%; top: 0; width: 14%; height: 14%; min-width: 4px; min-height: 4px; translate: -50% -50%; border-radius: 50%; background: var(--ai-accent, #b5ff55); box-shadow: 0 0 8px 1px rgba(181, 255, 85, 0.9); }
+.core-fast { opacity: 0; transform: rotateZ(-24deg) rotateX(68deg); transition: opacity 300ms; }
+.core-fast > span { display: block; width: 100%; height: 100%; animation: core-spin 1.8s linear infinite; }
+.core-busy .core-fast { opacity: 1; }
+.core-busy .core-glow, .ai-launcher:hover .core-glow { filter: brightness(1.6); }
+@keyframes core-spin { to { transform: rotate(360deg); } }
+@keyframes core-breathe { 50% { transform: scale(1.14); opacity: 0.78; } }
+
+.ai-launcher { transition: transform 180ms ease-out, filter 180ms ease-out; }
+.ai-launcher:hover { transform: translateY(-3px); filter: drop-shadow(0 8px 22px rgba(181, 255, 85, 0.28)); }
+.ai-launcher button:active, .ai button:active { scale: 0.96; }
+.ai button { transition: scale 120ms, background-color 180ms, color 180ms, border-color 180ms; }
+.ai :focus-visible { outline: 2px solid var(--ai-accent); outline-offset: 2px; }
+.ai textarea:focus-visible { outline: none; }
+
+/* The edge lights up last, once the panel has settled. */
+.ai-edge { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1px solid var(--ai-line); }
+.ai-edge::after {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; border: 1px solid rgba(181, 255, 85, 0.6);
+  box-shadow: 0 0 40px rgba(181, 255, 85, 0.16); mask: linear-gradient(200deg, #000, transparent 46%);
+  animation: ai-fade 500ms 320ms ease-out both;
+}
+@keyframes ai-fade { from { opacity: 0; } }
+.ai-caret::after { content: ''; display: inline-block; width: 8px; height: 1.05em; margin-left: 4px; vertical-align: -0.16em; background: var(--ai-accent); animation: ai-blink 1.1s ease-in-out infinite; }
+@keyframes ai-blink { 50% { opacity: 0.15; } }
+.ai-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ai-accent); animation: ai-dot 1.2s ease-in-out infinite; }
+.ai-dots i:nth-child(2) { animation-delay: 0.15s; }
+.ai-dots i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes ai-dot { 0%, 70%, 100% { opacity: 0.3; transform: none; } 35% { opacity: 1; transform: translateY(-3px); } }
+@media (min-width: 768px) { .ai-panel { transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1); } }
+@media (prefers-reduced-motion: reduce) {
+  .core *, .core-fast > span, .ai-edge::after, .ai-caret::after, .ai-dots i { animation: none; }
+  .ai-panel, .ai-launcher { transition: none; }
+  .ai-launcher:hover { transform: none; }
 }

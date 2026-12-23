@@ -1,222 +1,126 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import PortraitImage from '@/components/ui/PortraitImage'
-import { motion, useScroll, useTransform, type Variants } from 'motion/react'
-import DepthText from '@/components/ui/DepthText'
-import ParticleField from '@/components/hero/ParticleField'
+import Glass from '@/components/ui/Glass'
+import NoteSphere from '@/components/ask/NoteSphere'
+import Answer from '@/components/ask/Answer'
+import { setAsked } from '@/components/field/Field'
+import { SUGGESTIONS } from '@/data/knowledge'
+import { ask, type Trace } from '@/lib/retrieval'
 import { useReduced } from '@/lib/useReduced'
-import { person } from '@/data/content'
-import { ease } from '@/design/tokens'
 
-const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
-const sans = { fontFamily: 'var(--font-space-grotesk), sans-serif' } as const
-
-const STATEMENT = ['I BUILD BACKEND', 'SYSTEMS THAT OPERATE', 'IN THE REAL WORLD.']
-
-export default function Hero({ ready }: { ready: boolean }) {
+export default function Hero() {
   const reduced = useReduced()
-  const sectionRef = useRef<HTMLElement>(null)
-  const parallaxRef = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
+  const [trace, setTrace] = useState<Trace | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
 
-  // Exit: the name recedes and the field darkens, handing off to the globe.
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] })
-  const nameScale = useTransform(scrollYProgress, [0, 0.8], [1, 0.82])
-  const nameY = useTransform(scrollYProgress, [0, 0.8], ['0vh', '-6vh'])
-  const nameOpacity = useTransform(scrollYProgress, [0.1, 0.75], [1, 0])
-  const portraitOpacity = useTransform(scrollYProgress, [0.15, 0.7], [1, 0])
-  const portraitY = useTransform(scrollYProgress, [0, 0.8], ['0vh', '-4vh'])
-  const textOpacity = useTransform(scrollYProgress, [0, 0.45], [1, 0])
-  const fieldOpacity = useTransform(scrollYProgress, [0.3, 1], [1, 0.25])
-
-  // Pointer parallax on the portrait: low amplitude, high damping.
+  // The portrait comes apart into the knowledge map while there is an answer to show.
   useEffect(() => {
-    const el = parallaxRef.current
-    if (!el || reduced) return
-    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return
+    setAsked(!!trace)
+  }, [trace])
+  useEffect(() => () => setAsked(false), [])
 
-    const target = { x: 0, y: 0 }
-    const cur = { x: 0, y: 0 }
-    let raf = 0
-    const tick = () => {
-      cur.x += (target.x - cur.x) * 0.06
-      cur.y += (target.y - cur.y) * 0.06
-      el.style.transform = `translate3d(${(cur.x * 6).toFixed(2)}px, ${(cur.y * 4).toFixed(2)}px, 0)`
-      raf = Math.abs(target.x - cur.x) > 0.002 || Math.abs(target.y - cur.y) > 0.002 ? requestAnimationFrame(tick) : 0
+  const submit = (q: string) => {
+    if (!q.trim()) {
+      inputRef.current?.focus()
+      return
     }
-    const onMove = (e: PointerEvent) => {
-      target.x = (e.clientX / window.innerWidth - 0.5) * 2
-      target.y = (e.clientY / window.innerHeight - 0.5) * 2
-      if (!raf) raf = requestAnimationFrame(tick)
-    }
-    window.addEventListener('pointermove', onMove)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      cancelAnimationFrame(raf)
-    }
-  }, [reduced])
+    setQuery(q)
+    setTrace(ask(q))
+    window.history.replaceState(null, '', `/?q=${encodeURIComponent(q)}`)
+  }
+  const clear = () => {
+    setQuery('')
+    setTrace(null)
+    window.history.replaceState(null, '', '/')
+    inputRef.current?.focus()
+  }
 
-  const rise = (delay: number, y = 24): Variants => ({
-    out: { opacity: 0, y: reduced ? 0 : y },
-    in: {
-      opacity: 1,
-      y: 0,
-      transition: { duration: reduced ? 0.01 : 0.9, delay: reduced ? 0 : delay, ease: ease.out },
-    },
-  })
-  const state = ready ? 'in' : 'out'
+  // A shared link such as /?q=... opens with its answer.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q')?.slice(0, 200)
+    if (!q) return
+    const id = requestAnimationFrame(() => {
+      setQuery(q)
+      setTrace(ask(q))
+    })
+    return () => cancelAnimationFrame(id)
+  }, [])
 
   return (
-    <section
-      id="hero"
-      data-nav="system"
-      ref={sectionRef}
-      aria-label="Introduction"
-      className="relative w-full overflow-hidden"
-      style={{ height: '100svh', minHeight: 620 }}
-    >
-      {/* Field */}
-      <motion.div className="absolute inset-0" style={{ opacity: reduced ? 1 : fieldOpacity }}>
-        <ParticleField ready={ready} reduced={reduced} />
-      </motion.div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(ellipse 70% 60% at 62% 45%, rgba(244,241,234,0.045), transparent 70%), radial-gradient(ellipse at center, transparent 45%, rgba(5,5,5,0.85) 100%)',
-        }}
-      />
+    <section id="hero" data-nav="system" aria-label="Introduction" className="relative w-full overflow-hidden md:min-h-[100svh]">
+      {trace && <NoteSphere key={trace.query} trace={trace} reduced={reduced} />}
 
-      {/* Layer 1: name, behind the subject */}
-      <motion.div
-        className="absolute left-[6vw] top-[11svh] z-10 md:left-[7vw]"
-        style={{ scale: reduced ? 1 : nameScale, y: reduced ? 0 : nameY, opacity: reduced ? 1 : nameOpacity, transformOrigin: '0% 0%' }}
-      >
-        <motion.h1
-          variants={rise(0.05, 40)}
-          initial="out"
-          animate={state}
-          className="m-0"
-          style={sans}
+      <div className="relative z-20 px-[6vw] pt-[84px] md:w-[60vw] md:max-w-[960px] md:pb-[130px] md:pl-[7vw] md:pr-0 md:pt-[clamp(64px,10svh,120px)]">
+        <h1
+          className="m-0 font-bold leading-[0.84] tracking-[-0.06em] text-[#F4F1EA] transition-[font-size] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
+          style={{ fontSize: trace ? 'clamp(2.2rem, 4vw, 3.6rem)' : 'clamp(5rem, min(13vw, 22svh), 13.5rem)' }}
         >
-          <span className="block">
-            <DepthText
-              text="AJAI"
-              fontSize="var(--hero-name-size)"
-              fontWeight={700}
-              layers={22}
-              depth={1.5}
-              faceColor="#F4F1EA"
-              depthColor="#16190c"
-              tilt={6}
-              autoOrbit={false}
-              style={sans}
-            />
-          </span>
-          <span className="block">
-            <DepthText
-              text="KUMAR"
-              fontSize="var(--hero-name-size)"
-              fontWeight={700}
-              layers={22}
-              depth={1.5}
-              faceColor="#F4F1EA"
-              depthColor="#16190c"
-              tilt={6}
-              autoOrbit={false}
-              style={sans}
-            />
-          </span>
-        </motion.h1>
-      </motion.div>
+          <span className={trace ? '' : 'block'}>Ajai </span>
+          <span className={trace ? '' : 'block'}>Kumar</span>
+        </h1>
+        <p className="m-0 mt-5 max-w-[19ch] text-[clamp(1.3rem,2.1vw,2rem)] font-medium leading-[1.2] tracking-[-0.01em] text-[#F4F1EA] md:mt-7 md:max-w-[24ch]">
+          AI engineer. I build AI, then try to prove it wrong.
+        </p>
 
-      {/* Layer 2: portrait, integrated into the composition */}
-      <motion.div
-        className="pointer-events-none absolute bottom-0 right-[-17vw] z-20 md:right-[4vw] lg:right-[6vw]"
-        style={{ opacity: reduced ? 1 : portraitOpacity, y: reduced ? 0 : portraitY }}
-      >
-        <div ref={parallaxRef} style={{ willChange: 'transform' }}>
-          <motion.div variants={rise(0.2, 36)} initial="out" animate={state} className="relative">
-            <div
-              aria-hidden="true"
-              className="absolute inset-x-[-20%] top-[4%] bottom-0"
-              style={{
-                background:
-                  'radial-gradient(ellipse 50% 48% at 50% 30%, rgba(244,241,234,0.13), transparent 72%)',
-              }}
-            />
-            <PortraitImage
-              eager
-              sizes="(max-width: 768px) 100vw, 56vw"
-              className="h-[56svh] md:h-[58svh] lg:h-[86svh]"
-            />
-          </motion.div>
-        </div>
-      </motion.div>
-
-      {/* Layer 3: positioning and statement */}
-      <motion.div
-        className="absolute bottom-[calc(max(18px,env(safe-area-inset-bottom))+118px)] left-[6vw] z-30 md:bottom-[max(7svh,120px)] md:left-[7vw]"
-        style={{ opacity: reduced ? 1 : textOpacity }}
-      >
-        <motion.div variants={rise(0.45, 18)} initial="out" animate={state}>
-          <p
-            className="m-0"
-            style={{ ...mono, fontSize: 13, letterSpacing: '0.2em', color: '#F4F1EA', textShadow: '0 1px 14px rgba(5,5,5,0.95), 0 0 3px rgba(5,5,5,0.8)' }}
-          >
-            {person.headline}
-          </p>
-          <p
-            className="m-0 mt-2"
-            style={{ ...mono, fontSize: 11, letterSpacing: '0.16em', color: 'rgba(244,241,234,0.78)', textShadow: '0 1px 14px rgba(5,5,5,0.95), 0 0 3px rgba(5,5,5,0.8)' }}
-          >
-            {person.resumeTitle}
-          </p>
-        </motion.div>
-
-        <motion.p
-          variants={rise(0.6, 18)}
-          initial="out"
-          animate={state}
-          className="m-0 mt-5 md:mt-6"
-          style={{
-            ...sans,
-            fontSize: 'clamp(16px, 2vw, 28px)',
-            fontWeight: 400,
-            lineHeight: 1.35,
-            letterSpacing: '0.01em',
-            color: 'rgba(244,241,234,0.88)',
-            textShadow: '0 1px 18px rgba(5,5,5,0.9)',
+        <form
+          role="search"
+          onSubmit={e => {
+            e.preventDefault()
+            submit(query)
           }}
+          className="mt-7 md:max-w-[560px]"
         >
-          {STATEMENT.map(line => (
-            <span key={line} className="block">
-              {line}
-            </span>
-          ))}
-        </motion.p>
-      </motion.div>
+          <label htmlFor="ask" className="block pl-1 text-[15px] text-[rgba(244,241,234,0.85)]">
+            Ask my work a question
+          </label>
+          <Glass className="mt-2 flex rounded-full p-[6px] ring-1 ring-[rgba(244,241,234,0.3)] focus-within:ring-2 focus-within:ring-[#B8FF3D]">
+            <input
+              id="ask"
+              ref={inputRef}
+              value={query}
+              maxLength={200}
+              autoComplete="off"
+              enterKeyHint="search"
+              onChange={e => setQuery(e.target.value)}
+              placeholder="What did you get wrong?"
+              className="min-h-[50px] min-w-0 flex-1 rounded-full bg-transparent px-5 text-[17px] text-[#F4F1EA] outline-none placeholder:text-[rgba(244,241,234,0.66)] focus-visible:outline-none"
+            />
+            <button type="submit" className="min-h-[50px] shrink-0 rounded-full bg-[#F4F1EA] px-7 text-[16px] font-semibold text-[#050505] transition-transform duration-200 hover:scale-[1.03] active:scale-95">
+              Ask
+            </button>
+          </Glass>
+        </form>
 
-      {/* Orientation */}
-      <motion.div
-        variants={rise(0.8, 0)}
-        initial="out"
-        animate={state}
-        className="absolute left-[6vw] top-[4.5svh] z-30 max-w-[44vw] leading-[1.7] md:left-[7vw] md:max-w-none"
-        style={{ ...mono, fontSize: 10, letterSpacing: '0.2em', color: 'rgba(244,241,234,0.6)' }}
+        {trace ? (
+          <div className="pb-10 md:max-w-[560px] md:pb-0">
+            <Answer key={trace.query} trace={trace} onClear={clear} />
+          </div>
+        ) : (
+          <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0 md:max-w-[620px]" aria-label="Example questions">
+            {SUGGESTIONS.map(s => (
+              <li key={s}>
+                <button
+                  type="button"
+                  onClick={() => submit(s)}
+                  className="min-h-[44px] rounded-full border border-[rgba(244,241,234,0.24)] bg-[rgba(5,5,5,0.5)] px-4 text-left text-[14px] text-[rgba(244,241,234,0.92)] transition-colors hover:border-[#F4F1EA] hover:bg-[#F4F1EA] hover:text-[#050505]"
+                >
+                  {s}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* One portrait: beside the text on desktop, under the prompt on phones. */}
+      <div
+        className={`pointer-events-none z-10 justify-center transition-opacity duration-500 md:absolute md:bottom-0 md:right-[4vw] md:flex ${trace ? 'hidden opacity-0 md:flex' : 'flex opacity-100'}`}
       >
-        {person.meta}
-      </motion.div>
-      <motion.div
-        variants={rise(0.8, 0)}
-        initial="out"
-        animate={state}
-        className="absolute bottom-[max(7svh,128px)] right-[6vw] z-30 hidden text-right 2xl:block 2xl:right-[7vw]"
-        style={{ ...mono, fontSize: 10, letterSpacing: '0.18em', color: 'rgba(244,241,234,0.6)' }}
-      >
-        <div>SCROLL TO EXPLORE ↓</div>
-      </motion.div>
+        <PortraitImage field eager sizes="(max-width: 768px) 100vw, 46vw" className="h-[60svh] md:h-[64svh] lg:h-[92svh]" />
+      </div>
     </section>
   )
 }

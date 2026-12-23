@@ -15,14 +15,13 @@ export default function Statement() {
         fontFamily: 'var(--font-space-grotesk), sans-serif',
         fontWeight: 600,
         lineHeight: 0.98,
-        letterSpacing: '-0.04em',
+        letterSpacing: '-0.045em',
         color: '#F4F1EA',
-        textTransform: 'uppercase',
         textShadow: '0 2px 24px rgba(5,5,5,0.85)',
       }}
     >
       <VariableProximity
-        label={person.philosophy.toUpperCase()}
+        label={person.philosophy}
         containerRef={ref}
         radius={120}
         falloff="linear"

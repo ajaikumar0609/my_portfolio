@@ -48,3 +48,6 @@ next-env.d.ts
 # Local-only: source originals and browser-test artifacts
 /assets/
 .playwright-mcp/
+
+# Copied from node_modules by scripts/copy-mediapipe.mjs
+/public/mediapipe/

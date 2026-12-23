@@ -71,8 +71,6 @@ export default function CommandPalette({
     }
   }
 
-  let lastGroup = ''
-
   return (
     <div
       className="fixed inset-0 z-[10010] flex items-start justify-center px-4 pt-[14vh]"
@@ -85,10 +83,10 @@ export default function CommandPalette({
         aria-label="Command palette"
         onKeyDown={onKeyDown}
         className="w-full max-w-[640px] overflow-hidden rounded-xl"
-        style={{ background: '#0a0a0a', border: '1px solid rgba(184,255,61,0.22)' }}
+        style={{ background: '#0a0a0a', border: '1px solid rgba(244,241,234,0.22)' }}
       >
         <div className="flex items-center gap-3 px-5 py-4" style={{ borderBottom: '1px solid var(--border)' }}>
-          <span aria-hidden="true" style={{ ...mono, fontSize: 12, color: '#B8FF3D' }}>⌘</span>
+          <span aria-hidden="true" style={{ ...mono, fontSize: 12, color: '#F4F1EA' }}>⌘</span>
           <input
             ref={inputRef}
             autoFocus
@@ -119,8 +117,7 @@ export default function CommandPalette({
           className="m-0 max-h-[52vh] list-none overflow-y-auto p-2"
         >
           {results.map(({ cmd, match }, i) => {
-            const header = cmd.group !== lastGroup ? cmd.group : null
-            lastGroup = cmd.group
+            const header = cmd.group !== results[i - 1]?.cmd.group ? cmd.group : null
             return (
               <li key={cmd.id} role="presentation">
                 {header && !query && (
@@ -140,12 +137,12 @@ export default function CommandPalette({
                   onClick={() => run(i)}
                   className="flex cursor-pointer items-center justify-between gap-4 rounded-md px-3 py-2.5"
                   style={{
-                    background: i === active ? 'rgba(184,255,61,0.08)' : 'transparent',
-                    outline: i === active ? '1px solid rgba(184,255,61,0.3)' : 'none',
+                    background: i === active ? 'rgba(244,241,234,0.08)' : 'transparent',
+                    outline: i === active ? '1px solid rgba(244,241,234,0.3)' : 'none',
                   }}
                 >
                   <span style={{ fontSize: 15, color: '#F4F1EA' }}>
-                    <span aria-hidden="true" style={{ color: i === active ? '#B8FF3D' : 'rgba(244,241,234,0.4)' }}>→ </span>
+                    <span aria-hidden="true" style={{ color: i === active ? '#F4F1EA' : 'rgba(244,241,234,0.4)' }}>→ </span>
                     {cmd.label}
                   </span>
                   <span style={{ ...mono, fontSize: 10, letterSpacing: '0.14em', color: 'rgba(244,241,234,0.55)' }}>

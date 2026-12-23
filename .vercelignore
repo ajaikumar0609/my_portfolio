@@ -12,7 +12,8 @@ AGENTS.md
 CLAUDE.md
 .playwright-mcp
 /assets
-/scripts
+/scripts/prepare-project-images.mjs
+/scripts/project-assets.mjs
 /yamini_infotech_pics
 /kavya_transports_pics
 /logo

@@ -30,7 +30,7 @@ export default function Engineering() {
               borderBottom: '1px solid var(--w-line)',
               opacity: focus && !lit ? 0.4 : 1,
               transition: 'opacity 0.3s',
-              background: lit ? 'radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(184,255,61,0.07), transparent 65%)' : 'transparent',
+              background: lit ? 'radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(255,155,106,0.07), transparent 65%)' : 'transparent',
             }}
           >
             <button

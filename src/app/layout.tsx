@@ -1,7 +1,10 @@
+import { ViewTransition } from "react";
 import type { Metadata, Viewport } from "next";
 import { Space_Grotesk, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
+import Assistant from "@/components/assistant/Assistant";
 import Chrome from "@/components/Chrome";
+import Field from "@/components/field/Field";
 import JsonLd from "@/components/JsonLd";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 
@@ -22,7 +25,7 @@ export const metadata: Metadata = {
   applicationName: SITE_NAME,
   authors: [{ name: "Ajai Kumar N", url: SITE_URL }],
   creator: "Ajai Kumar N",
-  keywords: ["Ajai Kumar", "Backend Engineer", "Software Engineer", "Backend Developer", "Java", "Spring Boot", "Python", "FastAPI", "PostgreSQL", "REST APIs", "AI/ML"],
+  keywords: ["Ajai Kumar", "AI Engineer", "LLM", "RAG", "Computer Vision", "Machine Learning", "Python", "PyTorch", "FastAPI"],
   alternates: { canonical: "/" },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
   openGraph: {
@@ -49,8 +52,10 @@ export default function RootLayout({
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="font-sans">
         <JsonLd />
+        <Field />
         <Chrome />
-        {children}
+        <Assistant />
+        <ViewTransition default="page">{children}</ViewTransition>
       </body>
     </html>
   );

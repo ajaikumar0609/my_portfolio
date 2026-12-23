@@ -8,14 +8,15 @@ const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
 const sans = { fontFamily: 'var(--font-space-grotesk), sans-serif' } as const
 
 const SOURCE_TEXT: Record<ClaimSource, string> = {
-  resume: 'SOURCE · RESUME',
-  owner: 'SOURCE · OWNER',
-  concept: 'EXPLANATORY',
+  code: 'Source: project code and results',
+  resume: 'Source: resume',
+  owner: 'Source: Ajai',
+  concept: 'Background',
 }
 
 export function SectionLabel({ children, id }: { children: ReactNode; id?: string }) {
   return (
-    <h2 id={id} className="m-0" style={{ ...mono, fontSize: 11, letterSpacing: '0.24em', color: 'var(--w-accent)', fontWeight: 500 }}>
+    <h2 id={id} className="gain m-0" style={{ ...sans, fontSize: 'clamp(1.6rem, 3vw, 2.6rem)', lineHeight: 1.1, letterSpacing: '-0.025em', color: '#F4F1EA', fontWeight: 600 }}>
       {children}
     </h2>
   )
@@ -38,12 +39,12 @@ export function Beats({ beats }: { beats: Beat[] }) {
     <ol className="m-0 list-none p-0">
       {beats.map(b => (
         <li key={b.key} className="grid gap-3 py-6 md:grid-cols-[180px_1fr]" style={{ borderTop: '1px solid var(--w-line)' }}>
-          <div style={{ ...mono, fontSize: 11, letterSpacing: '0.22em', color: '#F4F1EA' }}>{b.key}</div>
+          <h3 className="m-0" style={{ ...sans, fontSize: 18, fontWeight: 600, color: 'var(--w-accent)' }}>{b.key.charAt(0) + b.key.slice(1).toLowerCase()}</h3>
           <div>
             <p className="m-0" style={{ ...sans, fontSize: 'clamp(1.05rem, 1.5vw, 1.35rem)', lineHeight: 1.5, color: 'rgba(244,241,234,0.9)', maxWidth: '60ch' }}>
               {b.text}
             </p>
-            <p className="m-0 mt-2" style={{ ...mono, fontSize: 9, letterSpacing: '0.2em', color: 'rgba(244,241,234,0.55)' }}>
+            <p className="m-0 mt-2" style={{ ...sans, fontSize: 14, color: 'rgba(244,241,234,0.62)' }}>
               {SOURCE_TEXT[b.source]}
             </p>
           </div>
@@ -147,7 +148,8 @@ export function LabButton({
       style={{
         ...mono,
         fontSize: 11,
-        letterSpacing: '0.18em',
+        letterSpacing: '0.04em',
+        minHeight: 44,
         color: tone === 'accent' ? '#050505' : '#F4F1EA',
         background: tone === 'accent' ? 'var(--w-accent)' : pressed ? 'rgba(244,241,234,0.1)' : 'transparent',
         border: `1px solid ${tone === 'accent' ? 'var(--w-accent)' : 'var(--w-line)'}`,

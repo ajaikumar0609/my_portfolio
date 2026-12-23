@@ -19,8 +19,8 @@ export default function Badge({ kind, className = '' }: { kind: Kind; className?
         fontSize: 10,
         letterSpacing: '0.18em',
         padding: '4px 8px',
-        border: `1px solid ${active ? 'rgba(184,255,61,0.4)' : 'rgba(244,241,234,0.25)'}`,
-        color: active ? '#B8FF3D' : 'rgba(244,241,234,0.7)',
+        border: `1px solid ${active ? 'rgba(244,241,234,0.4)' : 'rgba(244,241,234,0.25)'}`,
+        color: active ? '#F4F1EA' : 'rgba(244,241,234,0.7)',
         background: 'rgba(5,5,5,0.7)',
       }}
     >

@@ -3,8 +3,8 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://ajaikumar0609.tech').replace(/\/$/, '')
 
 export const SITE_NAME = 'Ajai Kumar'
-export const SITE_TITLE = 'AJAI KUMAR — BACKEND / SOFTWARE ENGINEER · AI/ML'
+export const SITE_TITLE = 'Ajai Kumar — AI Engineer'
 export const SITE_DESCRIPTION =
-  'Backend / Software Engineer with AI/ML experience, focused on APIs, data systems and real-world software products.'
+  'AI engineer building grounded LLM systems, computer vision and the backends behind them. Ask my work a question, or try a model live.'
 
-export const PUBLIC_ROUTES = ['/', '/work', '/work/yamini', '/work/kavya', '/work/uzhavan', '/about', '/contact'] as const
+export const PUBLIC_ROUTES = ['/', '/work', '/work/uzhavan', '/work/neuro', '/work/driver', '/work/yamini', '/work/kavya', '/evals', '/about', '/contact'] as const

@@ -149,7 +149,7 @@ export default function OfflineQueueLab() {
             <p className="m-0" style={{ ...mono, fontSize: 10, letterSpacing: '0.2em', color: 'rgba(244,241,234,0.6)' }}>SERVER · RECEIVED {server.length}</p>
             <ul className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0" aria-label="Received by server">
               {server.length === 0 && <li style={{ ...mono, fontSize: 11, letterSpacing: '0.14em', color: 'rgba(244,241,234,0.5)' }}>NONE</li>}
-              {server.map(n => chip(n, { borderColor: 'rgba(184,255,61,0.45)', color: 'var(--w-accent)' }))}
+              {server.map(n => chip(n, { borderColor: 'rgba(255,155,106,0.45)', color: 'var(--w-accent)' }))}
             </ul>
           </div>
         </div>

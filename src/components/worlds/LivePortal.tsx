@@ -27,6 +27,7 @@ export default function LivePortal({ id }: { id: LiveId }) {
   const moveRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const openerRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   const [armed, setArmed] = useState(false)
   const [entered, setEntered] = useState(false)
@@ -118,21 +119,19 @@ export default function LivePortal({ id }: { id: LiveId }) {
   const blurPx = useTransform(scrollYProgress, [0, 0.2, 0.8, 1], [8, 0, 0, 1.5])
   const filter = useTransform(blurPx, b => (b < 0.25 ? 'none' : `blur(${b.toFixed(1)}px)`))
 
-  // Fullscreen overlay: Escape closes, focus returns to the opener, page scroll is locked meanwhile.
+  // Fullscreen overlay: a native modal dialog, so the page behind is inert and focus stays inside.
   const closeFull = useCallback(() => setFull(false), [])
   useEffect(() => {
     if (!full) return
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeFull()
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKey)
+    dialogRef.current?.showModal()
     const opener = openerRef.current
     return () => {
       document.body.style.overflow = prev
-      window.removeEventListener('keydown', onKey)
       opener?.focus()
     }
-  }, [full, closeFull])
+  }, [full])
 
   // The custom cursor lives in this document; hide it while the pointer is inside the site.
   const hideCursor = () => document.documentElement.dispatchEvent(new Event('pointerleave'))
@@ -226,8 +225,8 @@ export default function LivePortal({ id }: { id: LiveId }) {
                     ))}
                   </span>
                   <span className="flex min-w-0 flex-1 items-center justify-center gap-2" style={{ ...mono, fontSize: 11, letterSpacing: '0.12em', color: 'rgba(244,241,234,0.85)' }}>
-                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: '#B8FF3D', boxShadow: '0 0 8px #B8FF3D' }} />
-                    <span style={{ color: '#B8FF3D' }}>LIVE</span>
+                    <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--w-accent)', boxShadow: '0 0 8px var(--w-accent)' }} />
+                    <span style={{ color: 'var(--w-accent)' }}>LIVE</span>
                     <span className="truncate">{site.domain}</span>
                   </span>
                   <a
@@ -299,10 +298,10 @@ export default function LivePortal({ id }: { id: LiveId }) {
       </div>
 
       {full && (
-        <div role="dialog" aria-modal="true" aria-label={`${site.title}, full window`} data-lenis-prevent className="fixed inset-0 z-[10020] flex flex-col" style={{ background: '#050505' }}>
+        <dialog ref={dialogRef} onClose={closeFull} aria-label={`${site.title}, full window`} data-lenis-prevent className="fixed inset-0 m-0 flex h-[100dvh] max-h-none w-screen max-w-none flex-col border-0 p-0" style={{ background: '#050505' }}>
           <div className="flex h-12 shrink-0 items-center gap-3 px-3" style={{ borderBottom: '1px solid var(--w-line)', ...mono, fontSize: 11, letterSpacing: '0.14em', color: '#F4F1EA' }}>
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: '#B8FF3D', boxShadow: '0 0 8px #B8FF3D' }} />
-            <span style={{ color: '#B8FF3D' }}>LIVE</span>
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--w-accent)', boxShadow: '0 0 8px var(--w-accent)' }} />
+            <span style={{ color: 'var(--w-accent)' }}>LIVE</span>
             <span className="min-w-0 flex-1 truncate">{site.domain}</span>
             <a href={site.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center px-2" style={{ minHeight: 44, color: 'var(--w-accent)' }}>
               OPEN LIVE WEBSITE ↗
@@ -312,7 +311,7 @@ export default function LivePortal({ id }: { id: LiveId }) {
             </button>
           </div>
           <iframe src={site.url} title={`${site.title} (full window)`} sandbox={SANDBOX} referrerPolicy="strict-origin-when-cross-origin" className="min-h-0 w-full flex-1 border-0" style={{ background: '#fff' }} />
-        </div>
+        </dialog>
       )}
     </section>
   )

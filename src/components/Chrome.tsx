@@ -1,27 +1,22 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { FileText, Github, Globe, Layers, Mail, Cpu, User } from 'lucide-react'
+import { Cpu, FileText, Github, Layers, Mail, MessageCircle, User } from 'lucide-react'
 import Dock, { type DockItemData } from '@/components/ui/Dock'
+import Glass from '@/components/ui/Glass'
 import Cursor from '@/components/Cursor'
 import dynamic from 'next/dynamic'
 import { projectKeywords, stackKeywords, type Command } from '@/lib/palette'
 import ShortcutsDialog from '@/components/ShortcutsDialog'
-import { AnimatePresence, motion } from 'motion/react'
 import { projects, type ProjectId } from '@/data/content'
-import { worldTheme } from '@/data/worlds'
 import {
   external,
-  getReady,
-  PROJECT_EVENT,
-  prefersReducedMotion,
   isTypingTarget,
   scrollToId,
   sections,
   setLenis,
   getLenis,
-  subscribeReady,
   type SectionKey,
 } from '@/lib/system'
 
@@ -29,7 +24,7 @@ const CommandPalette = dynamic(() => import('@/components/CommandPalette'), { ss
 
 const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
 const ICONS: Record<SectionKey, React.ReactNode> = {
-  system: <Globe size={18} strokeWidth={1.6} />,
+  system: <MessageCircle size={18} strokeWidth={1.6} />,
   work: <Layers size={18} strokeWidth={1.6} />,
   about: <User size={18} strokeWidth={1.6} />,
   stack: <Cpu size={18} strokeWidth={1.6} />,
@@ -42,13 +37,11 @@ const openExternal = (url: string) => window.open(url, '_blank', 'noopener,noref
 export default function Chrome() {
   const router = useRouter()
   const pathname = usePathname()
-  const ready = useSyncExternalStore(subscribeReady, getReady, () => false)
   const [palette, setPalette] = useState(false)
   const [paletteLoaded, setPaletteLoaded] = useState(false)
   const [help, setHelp] = useState(false)
   const [spot, setSpot] = useState<SectionKey | null>(null)
   const [mac, setMac] = useState(true)
-  const [curtain, setCurtain] = useState<{ id: ProjectId; phase: 'in' | 'out' } | null>(null)
 
   useEffect(() => {
     if (palette) setPaletteLoaded(true)
@@ -66,7 +59,6 @@ export default function Chrome() {
   }, [])
 
   const home = pathname === '/'
-  const visible = ready || !home
 
   useEffect(() => {
     setMac(/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent))
@@ -150,11 +142,11 @@ export default function Chrome() {
   )
 
   const commands = useMemo<Command[]>(() => {
-    const project = (id: 'yamini' | 'kavya' | 'uzhavan'): Command => {
+    const project = (id: ProjectId): Command => {
       const p = projects.find(x => x.id === id)!
       return {
         id,
-        label: id.toUpperCase(),
+        label: p.name,
         hint: p.category,
         group: 'PROJECTS',
         keywords: projectKeywords(id),
@@ -163,44 +155,16 @@ export default function Chrome() {
     }
     return [
       { id: 'work', label: 'View Work', hint: 'W', group: 'NAVIGATE', keywords: ['projects', 'systems', 'selected'], run: () => go('work') },
-      project('yamini'),
-      project('kavya'),
-      project('uzhavan'),
+      ...projects.map(p => project(p.id)),
       { id: 'about', label: 'About', hint: 'A', group: 'NAVIGATE', keywords: ['who', 'ajai', 'experience', 'internship', 'education'], run: () => go('about') },
       { id: 'stack', label: 'Stack', hint: 'S', group: 'NAVIGATE', keywords: ['skills', 'technology', 'tools', ...stackKeywords()], run: () => go('stack') },
+      { id: 'evals', label: 'Search evals', hint: 'TESTS', group: 'NAVIGATE', keywords: ['evaluation', 'accuracy', 'quality', 'benchmark'], run: () => router.push('/evals') },
       { id: 'contact', label: 'Contact', hint: 'C', group: 'NAVIGATE', keywords: ['email', 'hire', 'message'], run: () => go('contact') },
       { id: 'resume', label: 'Resume', hint: 'R · PDF', group: 'LINKS', keywords: ['cv', 'download'], run: () => openExternal(external.resume) },
       { id: 'github', label: 'GitHub', hint: 'G ↗', group: 'LINKS', keywords: ['code', 'repo', 'source'], run: () => openExternal(external.github) },
       { id: 'linkedin', label: 'LinkedIn', hint: '↗', group: 'LINKS', keywords: ['profile', 'social'], run: () => openExternal(external.linkedin) },
     ]
   }, [go, router])
-
-  // Project transition: curtain in, route, curtain out. Reduced motion routes directly.
-  useEffect(() => {
-    const onProject = (e: Event) => {
-      const id = (e as CustomEvent<{ id: ProjectId }>).detail.id
-      if (pathname === `/work/${id}`) return
-      if (prefersReducedMotion()) {
-        router.push(`/work/${id}`)
-        return
-      }
-      setCurtain({ id, phase: 'in' })
-      setTimeout(() => router.push(`/work/${id}`), 520)
-      setTimeout(() => setCurtain(c => (c && c.phase === 'in' ? null : c)), 6000)
-    }
-    window.addEventListener(PROJECT_EVENT, onProject)
-    return () => window.removeEventListener(PROJECT_EVENT, onProject)
-  }, [pathname, router])
-
-  useEffect(() => {
-    if (!curtain || curtain.phase !== 'in' || pathname !== `/work/${curtain.id}`) return
-    const t1 = setTimeout(() => setCurtain(c => (c ? { ...c, phase: 'out' } : c)), 350)
-    const t2 = setTimeout(() => setCurtain(null), 1100)
-    return () => {
-      clearTimeout(t1)
-      clearTimeout(t2)
-    }
-  }, [pathname, curtain])
 
   // Keyboard
   useEffect(() => {
@@ -217,7 +181,7 @@ export default function Chrome() {
         return
       }
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || isTypingTarget(e.target)) return
-      if (palette) return
+      if (palette || document.querySelector('dialog[open]')) return
       if (help) {
         if (e.key === '?') setHelp(false)
         return
@@ -252,10 +216,9 @@ export default function Chrome() {
     })),
     {
       icon: <FileText size={18} strokeWidth={1.6} />,
-      label: 'RESUME',
+      label: 'Resume',
       shortcut: 'R',
       cursor: 'resume',
-      dividerBefore: true,
       onClick: () => openExternal(external.resume),
     },
   ]
@@ -265,76 +228,27 @@ export default function Chrome() {
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[11000] focus:px-4 focus:py-3"
-        style={{ ...mono, fontSize: 11, letterSpacing: '0.18em', background: '#050505', color: '#F4F1EA', border: '1px solid #B8FF3D' }}
+        style={{ ...mono, fontSize: 11, letterSpacing: '0.18em', background: '#050505', color: '#F4F1EA', border: '1px solid #F4F1EA' }}
       >
         SKIP TO CONTENT
       </a>
       <Cursor />
-      <div
-        style={{
-          opacity: visible ? 1 : 0,
-          visibility: visible ? 'visible' : 'hidden',
-          transition: 'opacity 0.6s ease 0.2s',
-        }}
-      >
-        <button
-          type="button"
-          onClick={() => setPalette(true)}
-          aria-keyshortcuts="Control+K Meta+K"
-          className="fixed right-[6vw] top-[3.5svh] z-[900] rounded px-3 py-2 backdrop-blur-sm md:right-[7vw]"
-          style={{
-            ...mono,
-            fontSize: 10,
-            letterSpacing: '0.18em',
-            color: 'rgba(244,241,234,0.8)',
-            background: 'rgba(5,5,5,0.55)',
-            border: '1px solid var(--border)',
-          }}
-        >
-          SEARCH <span style={{ color: '#B8FF3D' }}>{mac ? '⌘K' : 'CTRL K'}</span>
-        </button>
+      <div>
+        <Glass className="!fixed right-[5vw] top-[22px] z-[900] rounded-full">
+          <button
+            type="button"
+            onClick={() => setPalette(true)}
+            aria-keyshortcuts="Control+K Meta+K"
+            className="min-h-[44px] rounded-full bg-transparent px-5 text-[14px] text-[#F4F1EA]"
+          >
+            Search <span className="ml-1 hidden text-[rgba(244,241,234,0.72)] md:inline">{mac ? '⌘K' : 'Ctrl K'}</span>
+          </button>
+        </Glass>
         <Dock
           items={items}
-          secondary={{ href: external.github, label: 'GITHUB', icon: <Github size={18} strokeWidth={1.8} />, cursor: 'github', shortcut: 'G' }}
+          secondary={{ href: external.github, label: 'GitHub', icon: <Github size={18} strokeWidth={1.8} />, cursor: 'github', shortcut: 'G' }}
         />
       </div>
-      <AnimatePresence>
-        {curtain && (
-          <motion.div
-            key="curtain"
-            aria-hidden="true"
-            className="fixed inset-0 z-[800] flex flex-col items-center justify-center"
-            style={{ background: worldTheme[curtain.id].bg, pointerEvents: curtain.phase === 'in' ? 'auto' : 'none' }}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: curtain.phase === 'in' ? 1 : 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: curtain.phase === 'in' ? 0.5 : 0.7, ease: [0.65, 0, 0.35, 1] }}
-          >
-            <motion.div
-              initial={{ scale: 0.9, filter: 'blur(10px)', opacity: 0 }}
-              animate={{ scale: curtain.phase === 'in' ? 1 : 1.08, filter: 'blur(0px)', opacity: curtain.phase === 'in' ? 1 : 0 }}
-              transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-              className="text-center"
-            >
-              <div style={{ ...mono, fontSize: 10, letterSpacing: '0.3em', color: worldTheme[curtain.id].accent }}>
-                ENTERING · {worldTheme[curtain.id].label}
-              </div>
-              <div
-                style={{
-                  fontFamily: 'var(--font-space-grotesk), sans-serif',
-                  fontSize: 'clamp(2.4rem, 9vw, 7rem)',
-                  fontWeight: 700,
-                  letterSpacing: '-0.04em',
-                  color: '#F4F1EA',
-                  marginTop: 12,
-                }}
-              >
-                {curtain.id.toUpperCase()}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
       {paletteLoaded && <CommandPalette open={palette} onClose={() => setPalette(false)} commands={commands} />}
       <ShortcutsDialog open={help} onClose={() => setHelp(false)} />
     </>

@@ -7,6 +7,7 @@ const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
 const ROWS: [string, string][] = [
   ['⌘K / CTRL K', 'Command palette'],
   ['/', 'Command palette'],
+  ['⌘J / CTRL J', "Ajai's AI"],
   ['W', 'Work'],
   ['A', 'About'],
   ['S', 'Stack'],
@@ -48,7 +49,7 @@ export default function ShortcutsDialog({ open, onClose }: { open: boolean; onCl
           if (e.key === 'Tab') e.preventDefault()
         }}
         className="w-full max-w-[420px] rounded-xl p-6"
-        style={{ background: '#0a0a0a', border: '1px solid rgba(184,255,61,0.22)' }}
+        style={{ background: '#0a0a0a', border: '1px solid rgba(244,241,234,0.22)' }}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="m-0" style={{ ...mono, fontSize: 11, letterSpacing: '0.22em', color: '#F4F1EA', fontWeight: 500 }}>
@@ -68,7 +69,7 @@ export default function ShortcutsDialog({ open, onClose }: { open: boolean; onCl
         <dl className="m-0">
           {ROWS.map(([k, v]) => (
             <div key={k + v} className="flex justify-between py-2" style={{ borderTop: '1px solid var(--border)' }}>
-              <dt style={{ ...mono, fontSize: 11, letterSpacing: '0.14em', color: '#B8FF3D' }}>{k}</dt>
+              <dt style={{ ...mono, fontSize: 11, letterSpacing: '0.14em', color: '#F4F1EA' }}>{k}</dt>
               <dd className="m-0" style={{ fontSize: 14, color: 'rgba(244,241,234,0.85)' }}>{v}</dd>
             </div>
           ))}

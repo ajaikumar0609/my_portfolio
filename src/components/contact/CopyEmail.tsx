@@ -49,7 +49,7 @@ export default function CopyEmail({ email, targetId }: { email: string; targetId
       >
         COPY EMAIL
       </button>
-      <span role="status" aria-live="polite" style={{ ...mono, fontSize: 10, letterSpacing: '0.16em', color: '#B8FF3D' }}>
+      <span role="status" aria-live="polite" style={{ ...mono, fontSize: 10, letterSpacing: '0.16em', color: '#F4F1EA' }}>
         {msg}
       </span>
     </div>

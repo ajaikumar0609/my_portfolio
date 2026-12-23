@@ -1,4 +1,4 @@
-import { projects, stack } from '@/data/content'
+import { projects, stack, type ProjectId } from '@/data/content'
 
 export interface Command {
   id: string
@@ -10,13 +10,15 @@ export interface Command {
 }
 
 // Keywords come from the verified content plus the requested semantic aliases.
-const ALIASES: Record<string, string[]> = {
+const ALIASES: Record<ProjectId, string[]> = {
+  neuro: ['brain', 'mri', 'gan', 'medical', 'tumor', 'tumour', 'leakage', 'research'],
+  driver: ['drowsiness', 'camera', 'webcam', 'vision', 'demo', 'mediapipe', 'yolo'],
   yamini: ['gps', 'erp', 'attendance', 'geofence', 'workforce', 'enterprise', 'tracking'],
   kavya: ['fleet', 'transport', 'transports', 'logistics', 'vehicle', 'trips', 'routes'],
   uzhavan: ['agriculture', 'agricultural', 'tamil', 'vision', 'farm', 'crop', 'weather', 'ai'],
 }
 
-export function projectKeywords(id: 'yamini' | 'kavya' | 'uzhavan'): string[] {
+export function projectKeywords(id: ProjectId): string[] {
   const p = projects.find(x => x.id === id)!
   return [
     ...ALIASES[id],
@@ -45,9 +47,16 @@ export function search(commands: Command[], query: string): { cmd: Command; matc
     const kwExact = cmd.keywords.find(k => k === q)
     const kwStart = cmd.keywords.find(k => k.startsWith(q))
     const kwIn = cmd.keywords.find(k => k.includes(q))
-    if (kwExact && score < 70) (score = 70), (match = kwExact)
-    else if (kwStart && score < 50) (score = 50), (match = kwStart)
-    else if (kwIn && score < 30) (score = 30), (match = kwIn)
+    if (kwExact && score < 70) {
+      score = 70
+      match = kwExact
+    } else if (kwStart && score < 50) {
+      score = 50
+      match = kwStart
+    } else if (kwIn && score < 30) {
+      score = 30
+      match = kwIn
+    }
     if (!score && tokens.length > 1) {
       const hay = `${label} ${cmd.keywords.join(' ')}`
       if (tokens.every(t => hay.includes(t))) score = 20

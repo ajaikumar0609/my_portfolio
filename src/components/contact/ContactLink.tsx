@@ -1,12 +1,10 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { useRef } from 'react'
 
-const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
 const sans = { fontFamily: 'var(--font-space-grotesk), sans-serif' } as const
 
 interface Props {
-  index: string
   label: string
   hint: string
   hintId?: string
@@ -15,11 +13,10 @@ interface Props {
   reduced: boolean
   external?: boolean
   download?: boolean
-  children?: ReactNode
 }
 
 // Large typographic row. Magnetic nudge (max 8px) only on fine pointers and never under reduced motion.
-export default function ContactLink({ index, label, hint, hintId, href, cursor, reduced, external, download }: Props) {
+export default function ContactLink({ label, hint, hintId, href, cursor, reduced, external, download }: Props) {
   const inner = useRef<HTMLSpanElement>(null)
 
   const canMove = () => !reduced && window.matchMedia('(hover: hover) and (pointer: fine)').matches
@@ -48,13 +45,12 @@ export default function ContactLink({ index, label, hint, hintId, href, cursor, 
       onPointerMove={onMove}
       onPointerLeave={reset}
       onBlur={reset}
-      className="group grid min-h-[64px] grid-cols-[2.2rem_1fr_auto] items-center gap-x-3 py-3 md:grid-cols-[3rem_1fr_auto] md:gap-x-6 md:py-4"
+      className="group grid min-h-[64px] grid-cols-[1fr_auto] items-center gap-x-3 py-3 md:gap-x-6 md:py-4"
       style={{ borderTop: '1px solid var(--border)', color: '#F4F1EA' }}
     >
-      <span style={{ ...mono, fontSize: 10, letterSpacing: '0.2em', color: 'rgba(244,241,234,0.55)' }}>{index}</span>
       <span ref={inner} className="block" style={{ transition: reduced ? 'none' : 'transform 0.25s ease-out' }}>
         <span
-          className="block transition-colors group-hover:text-[#B8FF3D] group-focus-visible:text-[#B8FF3D]"
+          className="block transition-colors group-hover:text-[#F4F1EA] group-focus-visible:text-[#F4F1EA]"
           style={{ ...sans, fontSize: 'clamp(1.5rem, 4.5vw, 2.6rem)', fontWeight: 600, letterSpacing: '-0.035em', lineHeight: 1.05 }}
         >
           {label}
@@ -62,14 +58,14 @@ export default function ContactLink({ index, label, hint, hintId, href, cursor, 
         <span
           id={hintId}
           className="mt-1 block break-all"
-          style={{ ...mono, fontSize: 11, letterSpacing: '0.16em', color: 'rgba(244,241,234,0.65)' }}
+          style={{ ...sans, fontSize: 15, color: 'rgba(244,241,234,0.72)' }}
         >
           {hint}
         </span>
       </span>
       <span
         aria-hidden="true"
-        className={`inline-block transition-colors group-hover:text-[#B8FF3D] group-focus-visible:text-[#B8FF3D] ${arrowMove}`}
+        className={`inline-block transition-colors group-hover:text-[#F4F1EA] group-focus-visible:text-[#F4F1EA] ${arrowMove}`}
         style={{ ...sans, fontSize: 'clamp(1.4rem, 3vw, 2.2rem)' }}
       >
         ↗

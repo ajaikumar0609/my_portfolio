@@ -1,188 +1,280 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { LabFrame, RangeField, LiveStatus } from '@/components/worlds/ui'
+import { LabButton, LabFrame, LiveStatus, RangeField } from '@/components/worlds/ui'
+import {
+  FIELD_DAY,
+  PRODUCTION,
+  deriveRoutePathSegments,
+  deriveRouteSegments,
+  preprocessGps,
+  syntheticFieldDay,
+  toMetres,
+  trailDistanceKm,
+  type GpsFix,
+  type LatLng,
+  type RouteSegment,
+} from '@/lib/gps/segmentation'
 
-type Label = 'TRAVEL' | 'STOP' | 'DEVIATION'
-interface Pt { t: number; x: number; y: number }
+type SegmentType = RouteSegment['type']
+type Layer = 'both' | 'raw' | 'clean'
 
 const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
+const dim = 'rgba(244,241,234,0.7)'
+const label = { ...mono, fontSize: 11, letterSpacing: '0.18em', color: dim } as const
 
-// Hand-authored sample route: planned path A -> B, points given as [progress along path, offset from path].
-const A: [number, number] = [8, 82]
-const B: [number, number] = [92, 22]
-const DX = B[0] - A[0]
-const DY = B[1] - A[1]
-const LEN = Math.hypot(DX, DY)
-const UX = DX / LEN
-const UY = DY / LEN
-const NX = -UY
-const NY = UX
+const TYPES: SegmentType[] = ['MOVING', 'STATIONARY', 'CUSTOMER_DWELL']
+const COLOR: Record<SegmentType, string> = { MOVING: '#F4F1EA', STATIONARY: '#8FB8DE', CUSTOMER_DWELL: 'var(--w-accent)' }
+const GLYPH: Record<SegmentType, string> = { MOVING: '━', STATIONARY: '◆', CUSTOMER_DWELL: '■' }
+const NAME: Record<SegmentType, string> = { MOVING: 'moving', STATIONARY: 'stationary', CUSTOMER_DWELL: 'customer dwell' }
 
-const SPEC: [number, number][] = [
-  // travel
-  [0, 0.4], [0.05, -0.5], [0.1, 0.6], [0.15, -0.3], [0.2, 0.5], [0.25, -0.4], [0.3, 0.3], [0.35, -0.2],
-  // short pause (3 points, 60 s)
-  [0.38, 0.5], [0.381, -0.3], [0.382, 0.2],
-  // travel
-  [0.43, 0.2], [0.48, -0.5], [0.53, 0.4], [0.58, -0.3], [0.63, 0.1],
-  // long stop (11 points, 300 s)
-  [0.66, 0.5], [0.661, -0.4], [0.66, 0.2], [0.662, -0.6], [0.66, 0.3], [0.661, -0.2], [0.66, 0.6], [0.662, -0.5], [0.66, 0.1], [0.661, 0.4], [0.66, -0.3],
-  // travel
-  [0.71, 0.3], [0.76, -0.4], [0.8, 0.5],
-  // detour away from the planned path
-  [0.82, 11], [0.83, 17], [0.85, 20], [0.88, 20], [0.9, 15], [0.92, 10.5],
-  // back on path
-  [0.935, 3.5], [0.96, 1.5], [0.985, 0.5], [1.03, 0],
-]
-
-const STEP_S = 30
-const POINTS: Pt[] = SPEC.map(([u, off], i) => ({
-  t: i * STEP_S,
-  x: A[0] + UX * u * LEN + NX * off,
-  y: A[1] + UY * u * LEN + NY * off,
-}))
-
-const STOP_RADIUS = 2.5
-const DEVIATION_DIST = 9
-
-function distToPath(p: Pt) {
-  const u = Math.max(0, Math.min(1, ((p.x - A[0]) * DX + (p.y - A[1]) * DY) / (LEN * LEN)))
-  return Math.hypot(p.x - (A[0] + DX * u), p.y - (A[1] + DY * u))
+const DEFAULT_NOISE_M = 80
+const W = 320
+const H = 240
+const VIEWS = {
+  day: { x: 0, y: 40, width: 2000 },
+  stop: { x: FIELD_DAY.customer[0] - 220, y: FIELD_DAY.customer[1] - 165, width: 440 },
 }
 
-// STOP: a run that stays within STOP_RADIUS of its first point for >= threshold seconds.
-// Everything else: DEVIATION if far from the planned path, otherwise TRAVEL.
-function classify(threshold: number): Label[] {
-  const n = POINTS.length
-  const out: Label[] = new Array(n).fill('TRAVEL')
-  const isStop = new Array(n).fill(false)
-  let i = 0
-  while (i < n) {
-    let j = i
-    while (j + 1 < n && Math.hypot(POINTS[j + 1].x - POINTS[i].x, POINTS[j + 1].y - POINTS[i].y) <= STOP_RADIUS) j++
-    if (j > i && POINTS[j].t - POINTS[i].t >= threshold) {
-      for (let k = i; k <= j; k++) isStop[k] = true
-      i = j + 1
-    } else i++
-  }
-  for (let k = 0; k < n; k++) out[k] = isStop[k] ? 'STOP' : distToPath(POINTS[k]) > DEVIATION_DIST ? 'DEVIATION' : 'TRAVEL'
-  return out
+const clock = (ms: number) => {
+  const s = Math.round(ms / 1000)
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
-
-const COLOR: Record<Label, string> = { TRAVEL: '#F4F1EA', STOP: '#B8FF3D', DEVIATION: '#FFB454' }
+const spoken = (s: number) => (s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`)
+const latLng = (p: GpsFix): LatLng => [p.latitude, p.longitude]
 
 export default function SegmentationLab() {
-  const [threshold, setThreshold] = useState(150)
-  const labels = useMemo(() => classify(threshold), [threshold])
+  const [noise, setNoise] = useState(DEFAULT_NOISE_M)
+  const [dwell, setDwell] = useState(PRODUCTION.stopMinDurationSec)
+  const [gap, setGap] = useState(PRODUCTION.maxPointGapSec)
+  const [aware, setAware] = useState(true)
+  const [layer, setLayer] = useState<Layer>('both')
+  const [zoomed, setZoomed] = useState(false)
 
-  const { segments, table } = useMemo(() => {
-    const segs: { label: Label; points: number; start: number; end: number }[] = []
-    labels.forEach((l, i) => {
-      const last = segs[segs.length - 1]
-      if (last && last.label === l) {
-        last.points++
-        last.end = POINTS[i].t
-      } else segs.push({ label: l, points: 1, start: POINTS[i].t, end: POINTS[i].t })
-    })
-    const tb: Record<Label, { segments: number; points: number }> = {
-      TRAVEL: { segments: 0, points: 0 },
-      STOP: { segments: 0, points: 0 },
-      DEVIATION: { segments: 0, points: 0 },
+  const reset = () => {
+    setNoise(DEFAULT_NOISE_M)
+    setDwell(PRODUCTION.stopMinDurationSec)
+    setGap(PRODUCTION.maxPointGapSec)
+    setAware(true)
+  }
+  const isDefault = noise === DEFAULT_NOISE_M && dwell === PRODUCTION.stopMinDurationSec && gap === PRODUCTION.maxPointGapSec && aware
+
+  const day = useMemo(() => {
+    const { fixes, visits } = syntheticFieldDay(noise)
+    const raw = [...fixes].sort((a, b) => a.timestamp - b.timestamp)
+    return { raw, visits, clean: preprocessGps(fixes), rawKm: trailDistanceKm(raw) }
+  }, [noise])
+
+  const result = useMemo(() => {
+    const config = {
+      ...PRODUCTION,
+      stopMinDurationSec: dwell,
+      maxPointGapSec: gap,
+      // Cap = floor turns the accuracy-aware radius into a fixed 50 m one.
+      stationaryRadiusMaxM: aware ? PRODUCTION.stationaryRadiusMaxM : PRODUCTION.stationaryRadiusM,
     }
-    segs.forEach(s => {
-      tb[s.label].segments++
-      tb[s.label].points += s.points
+    const segments = deriveRouteSegments(day.raw, day.visits, config)
+    const pieces = deriveRoutePathSegments(day.raw, config)
+    const byTime = new Map(day.clean.map(p => [p.timestamp, p]))
+    const stops = segments.flatMap(s => {
+      const first = byTime.get(s.startUtc)
+      const last = byTime.get(s.endUtc)
+      return s.type === 'MOVING' || !first || !last ? [] : [{ type: s.type, first: latLng(first), last: latLng(last) }]
     })
-    return { segments: segs, table: tb }
-  }, [labels])
+    const outages = day.clean.flatMap((p, i) => {
+      const prev = day.clean[i - 1]
+      return prev && p.timestamp - prev.timestamp > gap * 1000 ? [{ start: prev.timestamp, end: p.timestamp }] : []
+    })
+    const movingKm = segments.reduce((km, s) => (s.type === 'MOVING' ? km + s.distanceKm : km), 0)
+    return { segments, pieces, stops, outages, movingKm }
+  }, [day, dwell, gap, aware])
 
-  const sequence = segments.map(s => s.label).join(' → ')
+  const { segments, pieces, stops, outages, movingKm } = result
+  const view = zoomed ? VIEWS.stop : VIEWS.day
+  const scale = W / view.width
+  const project = (p: LatLng): [number, number] => {
+    const [x, y] = toMetres(p)
+    return [(x - view.x) * scale, H - (y - view.y) * scale]
+  }
+  const line = (points: LatLng[]) => points.map(p => project(p).map(n => n.toFixed(1)).join(',')).join(' ')
+  const kept = new Set(day.clean)
+  const [cx, cy] = [(FIELD_DAY.customer[0] - view.x) * scale, H - (FIELD_DAY.customer[1] - view.y) * scale]
+
+  const radii = aware ? [PRODUCTION.stationaryRadiusM, PRODUCTION.stationaryRadiusMaxM] : [PRODUCTION.stationaryRadiusM]
+
+  const t0 = day.clean[0].timestamp
+  const total = day.clean[day.clean.length - 1].timestamp - t0
+  const pct = (ms: number) => `${((ms / total) * 100).toFixed(3)}%`
+
+  const summary = segments
+    .map(s => `${NAME[s.type]} ${spoken(s.durationSeconds)}${s.type === 'MOVING' ? `, ${s.distanceKm.toFixed(2)} km` : ''}`)
+    .join('; ')
 
   return (
     <LabFrame
-      title="ROUTE SEGMENTATION · INTERACTIVE EXPLANATION · SIMULATION"
-      kind="simulation"
-      caption="INTERACTIVE EXPLANATION · SIMULATION. A fixed set of 40 sample GPS points (one every 30 s) shows how a continuous stream can be split into travel, stop and deviation segments. This explains the idea with sample data; it is not the production algorithm. Route segmentation in the project is covered by 13 unit tests."
+      title="ROUTE SEGMENTATION · GPS TRAIL TO SEGMENTS"
+      kind="simulated-data"
+      caption="The production route-segmentation algorithm from the ERP backend, ported from Python to TypeScript and running in your browser on synthetic data. The trail is generated from a seeded random source on an abstract plane measured in metres; it is not a real place, person or customer."
     >
-      <div className="grid gap-8 md:grid-cols-[1.2fr_1fr]">
-        <div style={{ border: '1px solid var(--w-line)', background: '#050805' }}>
-          <svg viewBox="0 0 100 100" className="block h-auto w-full" aria-hidden="true">
-            {Array.from({ length: 9 }, (_, i) => (
-              <g key={i}>
-                <line x1={(i + 1) * 10} y1={0} x2={(i + 1) * 10} y2={100} stroke="#B8FF3D" strokeOpacity="0.06" strokeWidth="0.3" />
-                <line x1={0} y1={(i + 1) * 10} x2={100} y2={(i + 1) * 10} stroke="#B8FF3D" strokeOpacity="0.06" strokeWidth="0.3" />
-              </g>
-            ))}
-            <line x1={A[0]} y1={A[1]} x2={B[0]} y2={B[1]} stroke="#F4F1EA" strokeOpacity="0.25" strokeWidth="0.5" strokeDasharray="1.5 1.5" />
-            {POINTS.slice(1).map((p, i) => {
-              const q = POINTS[i]
-              const l = labels[i + 1]
-              return (
-                <line key={i} x1={q.x} y1={q.y} x2={p.x} y2={p.y} stroke={COLOR[l]} strokeOpacity={l === 'STOP' ? 0.3 : 0.75} strokeWidth="0.6" strokeDasharray={l === 'DEVIATION' ? '1.2 0.8' : undefined} />
-              )
-            })}
-            {POINTS.map((p, i) => {
-              const l = labels[i]
-              if (l === 'STOP') return <rect key={i} x={p.x - 1.1} y={p.y - 1.1} width="2.2" height="2.2" fill={COLOR.STOP} />
-              if (l === 'DEVIATION') return <rect key={i} x={p.x - 0.9} y={p.y - 0.9} width="1.8" height="1.8" fill={COLOR.DEVIATION} transform={`rotate(45 ${p.x} ${p.y})`} />
-              return <circle key={i} cx={p.x} cy={p.y} r="0.9" fill={COLOR.TRAVEL} />
-            })}
-            <text x={A[0] - 2} y={A[1] + 7} fontSize="3.4" fill="#F4F1EA" fillOpacity="0.7" fontFamily="monospace">START</text>
-            <text x={B[0] - 8} y={B[1] - 3} fontSize="3.4" fill="#F4F1EA" fillOpacity="0.7" fontFamily="monospace">END</text>
-          </svg>
-          <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-3" style={{ ...mono, fontSize: 10, letterSpacing: '0.16em', color: 'rgba(244,241,234,0.8)', borderTop: '1px solid var(--w-line)' }}>
-            <li><span aria-hidden="true" style={{ color: COLOR.TRAVEL }}>● </span>TRAVEL</li>
-            <li><span aria-hidden="true" style={{ color: COLOR.STOP }}>■ </span>STOP</li>
-            <li><span aria-hidden="true" style={{ color: COLOR.DEVIATION }}>◆ </span>DEVIATION</li>
-            <li><span aria-hidden="true">╌ </span>PLANNED PATH</li>
-          </ul>
-        </div>
+      <div className="grid gap-8 lg:grid-cols-[1.25fr_1fr]">
+        <div className="min-w-0">
+          <div role="group" aria-label="Map layers and zoom" className="mb-3 flex flex-wrap gap-2">
+            <LabButton pressed={layer === 'both'} onClick={() => setLayer('both')}>OVERLAY</LabButton>
+            <LabButton pressed={layer === 'raw'} onClick={() => setLayer('raw')}>RAW</LabButton>
+            <LabButton pressed={layer === 'clean'} onClick={() => setLayer('clean')}>CLEANED</LabButton>
+            <LabButton pressed={zoomed} onClick={() => setZoomed(z => !z)}>ZOOM TO CUSTOMER</LabButton>
+          </div>
 
-        <div>
-          <RangeField
-            label="DWELL THRESHOLD"
-            value={threshold}
-            min={30}
-            max={420}
-            step={30}
-            unit="s"
-            onChange={setThreshold}
-            describe={v => `${v} seconds`}
-          />
-          <p className="m-0 mt-3" style={{ fontSize: 13, lineHeight: 1.5, color: 'rgba(244,241,234,0.75)' }}>
-            A run of points that stays inside a small radius for at least the threshold becomes a STOP. Remaining points far from the planned path are a DEVIATION; the rest are TRAVEL.
-          </p>
+          <div style={{ border: '1px solid var(--w-line)', background: '#050805' }}>
+            <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full overflow-hidden" aria-hidden="true">
+              {zoomed &&
+                radii.map(r => (
+                  <circle key={r} cx={cx} cy={cy} r={r * scale} fill="none" stroke="var(--w-accent)" strokeOpacity="0.45" strokeDasharray="3 3" />
+                ))}
 
-          <p className="m-0 mt-6" style={{ ...mono, fontSize: 10, letterSpacing: '0.2em', color: 'rgba(244,241,234,0.6)' }}>RESULTING SEQUENCE</p>
-          <p className="m-0 mt-2" style={{ ...mono, fontSize: 12, letterSpacing: '0.1em', lineHeight: 1.7, color: '#F4F1EA' }}>{sequence}</p>
+              {layer !== 'clean' && (
+                <g opacity={layer === 'both' ? 0.5 : 1}>
+                  <polyline points={line(day.raw.map(latLng))} fill="none" stroke="#F4F1EA" strokeOpacity="0.5" strokeWidth="0.8" />
+                  {day.raw.map((p, i) => {
+                    const [x, y] = project(latLng(p))
+                    return kept.has(p) ? (
+                      <circle key={i} cx={x} cy={y} r="1.5" fill="#F4F1EA" fillOpacity="0.8" />
+                    ) : (
+                      <path key={i} d={`M${x - 3} ${y - 3}l6 6m0 -6l-6 6`} stroke="#F4F1EA" strokeWidth="1.2" />
+                    )
+                  })}
+                </g>
+              )}
 
-          <table className="mt-5 w-full border-collapse" style={{ ...mono, fontSize: 11, letterSpacing: '0.1em' }}>
-            <caption className="sr-only">Segments and points by type</caption>
-            <thead>
-              <tr style={{ color: 'rgba(244,241,234,0.6)', textAlign: 'left' }}>
-                <th scope="col" className="py-2 font-normal">TYPE</th>
-                <th scope="col" className="py-2 font-normal">SEGMENTS</th>
-                <th scope="col" className="py-2 font-normal">POINTS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(['TRAVEL', 'STOP', 'DEVIATION'] as Label[]).map(l => (
-                <tr key={l} style={{ borderTop: '1px solid var(--w-line)', color: '#F4F1EA' }}>
-                  <th scope="row" className="py-2 text-left font-normal" style={{ color: COLOR[l] }}>{l}</th>
-                  <td className="py-2">{table[l].segments}</td>
-                  <td className="py-2">{table[l].points}</td>
-                </tr>
+              {layer !== 'raw' && (
+                <g>
+                  {pieces.map((piece, i) => (
+                    <polyline key={i} points={line(piece)} fill="none" stroke={COLOR.MOVING} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
+                  ))}
+                  {stops.map((s, i) => {
+                    const [x, y] = project(s.first)
+                    return (
+                      <g key={i}>
+                        <polyline points={line([s.first, s.last])} fill="none" stroke={COLOR[s.type]} strokeWidth="2.6" strokeLinecap="round" />
+                        <rect
+                          x={x - 5}
+                          y={y - 5}
+                          width="10"
+                          height="10"
+                          fill={COLOR[s.type]}
+                          stroke="#050805"
+                          transform={s.type === 'STATIONARY' ? `rotate(45 ${x} ${y})` : undefined}
+                        />
+                      </g>
+                    )
+                  })}
+                </g>
+              )}
+
+              {zoomed &&
+                radii.map(r => (
+                  <text key={r} x={cx} y={cy - r * scale + 4} textAnchor="middle" fontSize="12.5" fill="#F4F1EA" stroke="#050805" strokeWidth="4" paintOrder="stroke" style={mono}>{r} m</text>
+                ))}
+              <line x1={W - 10 - (zoomed ? 100 : 500) * scale} x2={W - 10} y1={H - 10} y2={H - 10} stroke="#F4F1EA" strokeOpacity="0.7" />
+              <text x={W - 10} y={H - 16} textAnchor="end" fontSize="12.5" fill="#F4F1EA" fillOpacity="0.8" style={mono}>{zoomed ? '100 m' : '500 m'}</text>
+            </svg>
+            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-3" style={{ ...label, letterSpacing: '0.12em', borderTop: '1px solid var(--w-line)' }}>
+              {TYPES.map(t => (
+                <li key={t}><span aria-hidden="true" style={{ color: COLOR[t] }}>{GLYPH[t]} </span>{t}</li>
               ))}
-            </tbody>
-          </table>
+              <li><span aria-hidden="true">• </span>RAW FIX</li>
+              <li><span aria-hidden="true">× </span>FILTERED OUT</li>
+            </ul>
+          </div>
 
-          <div className="mt-5">
-            <LiveStatus>
-              Threshold {threshold} seconds. {segments.length} {segments.length === 1 ? 'segment' : 'segments'}: {sequence}.
-            </LiveStatus>
+          <div aria-hidden="true" className="mt-5">
+            <p className="m-0" style={label}>TIMELINE · MIN:SEC</p>
+            <div className="relative mt-2 h-8 overflow-hidden" style={{ border: '1px solid var(--w-line)' }}>
+              {segments.map(s => (
+                <span
+                  key={s.startUtc}
+                  className="absolute inset-y-0"
+                  style={{ left: pct(s.startUtc - t0), width: pct(s.endUtc - s.startUtc), background: COLOR[s.type], opacity: s.type === 'MOVING' ? 0.45 : 1, borderRight: '1px solid #050805' }}
+                />
+              ))}
+              {outages.map(o => (
+                <span
+                  key={o.start}
+                  className="absolute inset-y-0"
+                  style={{ left: pct(o.start - t0), width: pct(o.end - o.start), background: 'repeating-linear-gradient(135deg, #050805 0 4px, rgba(244,241,234,0.45) 4px 6px)' }}
+                />
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between gap-3" style={{ ...label, letterSpacing: '0.08em' }}>
+              <span>00:00</span>
+              {outages.length > 0 && <span>HATCHED = NO GPS</span>}
+              <span>{clock(total)}</span>
+            </div>
           </div>
         </div>
+
+        <div className="min-w-0">
+          <div className="grid gap-6">
+            <RangeField label="GPS NOISE INDOORS" value={noise} min={0} max={120} step={10} unit="m" onChange={setNoise} describe={v => `up to ${v} metres of drift`} />
+            <RangeField label="DWELL THRESHOLD" value={dwell} min={60} max={900} step={30} unit="s" onChange={setDwell} describe={v => `${v} seconds`} />
+            <RangeField label="GAP LIMIT" value={gap} min={60} max={600} step={30} unit="s" onChange={setGap} describe={v => `${v} seconds`} />
+          </div>
+
+          <div role="group" aria-label="Stop radius" className="mt-6 flex flex-wrap gap-2">
+            <LabButton pressed={!aware} onClick={() => setAware(false)}>FIXED 50 m</LabButton>
+            <LabButton pressed={aware} onClick={() => setAware(true)}>ACCURACY-AWARE 50–150 m</LabButton>
+            <LabButton onClick={reset} disabled={isDefault}>RESET TO PRODUCTION</LabButton>
+          </div>
+          <p className="m-0 mt-4" style={{ fontSize: 14, lineHeight: 1.5, color: 'rgba(244,241,234,0.8)' }}>
+            {aware
+              ? 'A fix that admits to 120 m of uncertainty cannot prove the phone moved 90 m, so the stop radius widens with the reported accuracy, up to 150 m.'
+              : 'With a fixed 50 m radius, indoor drift keeps leaving the circle, so a parked phone can look like it is travelling.'}
+          </p>
+
+          <dl className="m-0 mt-6 grid grid-cols-2 gap-4" style={mono}>
+            <div>
+              <dt style={label}>RAW TRAIL</dt>
+              <dd className="m-0 mt-1" style={{ fontSize: 20, color: '#F4F1EA' }}>{day.rawKm.toFixed(2)} km</dd>
+            </div>
+            <div>
+              <dt style={label}>COUNTED AS MOVING</dt>
+              <dd className="m-0 mt-1" style={{ fontSize: 20, color: 'var(--w-accent)' }}>{movingKm.toFixed(2)} km</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+
+      <table className="mt-8 w-full border-collapse" style={{ ...mono, fontSize: 12 }}>
+        <caption className="pb-2 text-left" style={label}>SEGMENTS</caption>
+        <thead>
+          <tr style={{ color: dim, textAlign: 'left', fontSize: 11 }}>
+            <th scope="col" className="py-2 pr-2 font-normal">TYPE</th>
+            <th scope="col" className="py-2 pr-2 font-normal">START</th>
+            <th scope="col" className="py-2 pr-2 font-normal">LENGTH</th>
+            <th scope="col" className="py-2 text-right font-normal">DISTANCE</th>
+          </tr>
+        </thead>
+        <tbody>
+          {segments.map(s => (
+            <tr key={s.startUtc} style={{ borderTop: '1px solid var(--w-line)', color: '#F4F1EA' }}>
+              <th scope="row" className="py-2 pr-2 text-left font-normal" style={{ color: COLOR[s.type], overflowWrap: 'anywhere' }}>
+                <span aria-hidden="true">{GLYPH[s.type]} </span>{s.type.replace('_', ' ')}
+              </th>
+              <td className="py-2 pr-2">{clock(s.startUtc - t0)}</td>
+              <td className="py-2 pr-2">{clock(s.durationSeconds * 1000)}</td>
+              <td className="py-2 text-right">{s.type === 'MOVING' ? `${s.distanceKm.toFixed(2)} km` : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="m-0 mt-3" style={{ fontSize: 13, lineHeight: 1.5, color: dim }}>
+        As in production, a gap breaks stops and the drawn route, while a MOVING segment&apos;s time and distance run straight through it.
+      </p>
+
+      <div className="mt-5">
+        <LiveStatus>
+          {aware ? 'Accuracy-aware radius' : 'Fixed 50 m radius'}. {segments.length} {segments.length === 1 ? 'segment' : 'segments'}: {summary}. Route drawn in {pieces.length} {pieces.length === 1 ? 'piece' : 'pieces'}.
+        </LiveStatus>
       </div>
     </LabFrame>
   )

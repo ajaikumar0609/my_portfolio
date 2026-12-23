@@ -13,13 +13,17 @@ export default function PortraitImage({
   className = '',
   sizes,
   eager = false,
+  field = false,
 }: {
   className?: string
   sizes: string
   eager?: boolean
+  /** Lets the particle field take over from the photo once it is ready. */
+  field?: boolean
 }) {
   return (
-    <div className={`relative overflow-hidden ${className}`} style={{ aspectRatio: `${WIN_W} / ${WIN_H}` }}>
+    <div data-field={field ? 'portrait' : undefined} className={`relative ${field ? '' : 'overflow-hidden'} ${className}`} style={{ aspectRatio: `${WIN_W} / ${WIN_H}` }}>
+      <div className={`absolute inset-0 overflow-hidden ${field ? 'field-photo' : ''}`}>
       <Image
         src={person.photo}
         alt="Portrait of Ajai Kumar N"
@@ -38,6 +42,7 @@ export default function PortraitImage({
           maskImage: 'linear-gradient(to bottom, #000 72%, transparent 100%)',
         }}
       />
+      </div>
     </div>
   )
 }

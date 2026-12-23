@@ -1,11 +1,7 @@
-import type { Metadata } from 'next'
+import { pageMeta } from '@/lib/meta'
 import ContactSection from '@/components/ContactSection'
 
-export const metadata: Metadata = {
-  title: 'Contact',
-  alternates: { canonical: '/contact' },
-  description: 'Get in touch with Ajai Kumar: email, LinkedIn, GitHub and resume.',
-}
+export const metadata = pageMeta('/contact', 'Contact', 'Get in touch with Ajai Kumar by email, LinkedIn or GitHub, or download the resume.')
 
 export default function ContactPage() {
   return (

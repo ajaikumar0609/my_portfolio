@@ -1,117 +1,96 @@
-'use client'
-
 import Link from 'next/link'
-import type { CSSProperties, ReactNode } from 'react'
+import { ViewTransition, type CSSProperties, type ReactNode } from 'react'
 import { projects, type ProjectId } from '@/data/content'
 import { worldTheme } from '@/data/worlds'
-import { openProject } from '@/lib/system'
 import { logos } from '@/data/screenshots'
 import { LogoPlate } from '@/components/worlds/Evidence'
 
-const mono = { fontFamily: 'var(--font-ibm-plex-mono), monospace' } as const
-const sans = { fontFamily: 'var(--font-space-grotesk), sans-serif' } as const
 
-// Common frame for every project world: project switcher, hero, children, next-system strip.
-// Each world supplies its own backdrop and sections, so they do not look alike.
+const SHORT: Record<ProjectId, string> = { uzhavan: 'Uzhavan', neuro: 'Brain MRI', driver: 'Driver', yamini: 'Yamini', kavya: 'Kavya' }
+
+// Common frame for every project: the particles form the project's shape beside its title, then its own sections follow.
 export default function WorldShell({
   id,
-  backdrop,
   heroExtra,
-  anchor,
+  stage,
+  screen,
   children,
 }: {
   id: ProjectId
-  backdrop?: ReactNode
   heroExtra?: ReactNode
-  /** The strongest real screenshot: the opening visual evidence for the project. */
-  anchor?: ReactNode
+  /** Replaces the particle shape in the opening. */
+  stage?: ReactNode
+  /** The strongest real screenshot, unfolding under the opening. */
+  screen?: ReactNode
   children: ReactNode
 }) {
   const p = projects.find(x => x.id === id)!
   const theme = worldTheme[id]
-  const idx = projects.findIndex(x => x.id === id)
-  const next = projects[(idx + 1) % projects.length]
+  const logo = (logos as Partial<Record<string, (typeof logos)['uzhavan']>>)[id]
+  const next = projects[(projects.findIndex(x => x.id === id) + 1) % projects.length]
 
   return (
     <main
       id="main"
       data-world={id}
-      className="relative min-h-screen w-full overflow-x-clip"
-      style={{ background: theme.bg, ['--w-accent' as string]: theme.accent, ['--w-line' as string]: theme.line } as CSSProperties}
+      className="min-h-screen w-full overflow-x-clip"
+      style={{ ['--w-accent' as string]: theme.accent, ['--w-line' as string]: theme.line } as CSSProperties}
     >
-      <header className="relative min-h-[92svh] px-[6vw] pb-[16svh] pt-[3.5svh] md:px-[7vw]" style={{ borderBottom: `1px solid ${theme.line}` }}>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">{backdrop}</div>
-
-        <nav aria-label="Projects" className="relative z-10 flex flex-wrap items-center gap-x-5 gap-y-2" style={{ ...mono, fontSize: 10, letterSpacing: '0.2em' }}>
-          <Link href="/#work" data-cursor="project" className="inline-block py-2" style={{ color: 'rgba(244,241,234,0.75)' }}>
-            ← ALL WORK
+      <header className="relative px-[6vw] pb-[8svh] pt-[22px] md:min-h-[100svh] md:px-[7vw] md:pb-[140px]">
+        <nav aria-label="Projects" className="relative z-10 flex flex-wrap items-center gap-x-5 pr-[110px] text-[14px]">
+          <Link href="/#work" data-cursor="project" className="flex min-h-[44px] items-center text-[rgba(244,241,234,0.8)] hover:text-[#F4F1EA]">
+            All work
           </Link>
           {projects.map(q => (
-            <button
+            <Link
               key={q.id}
-              type="button"
-              onClick={() => (q.id === id ? undefined : openProject(q.id))}
+              href={`/work/${q.id}`}
               aria-current={q.id === id ? 'page' : undefined}
-              data-cursor={q.id === id ? undefined : 'project'}
-              className="bg-transparent px-0 py-2"
-              style={{ color: q.id === id ? theme.accent : 'rgba(244,241,234,0.6)', letterSpacing: '0.2em', ...mono, fontSize: 10 }}
+              className="hidden min-h-[44px] items-center hover:text-[#F4F1EA] md:flex"
+              style={{ color: q.id === id ? theme.accent : 'rgba(244,241,234,0.7)' }}
             >
-              {q.index} {q.id.toUpperCase()}
-            </button>
+              {SHORT[q.id]}
+            </Link>
           ))}
         </nav>
 
-        <div className={`relative z-10 mt-[12svh] ${anchor ? 'lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-start lg:gap-12' : ''}`}>
-          <div className="min-w-0">
+        {stage && <div data-field="dust" aria-hidden="true" className="absolute inset-0 -z-10" />}
+        {stage ?? <div data-field={id} aria-hidden="true" className="pointer-events-none relative mx-auto mt-2 h-[40svh] w-full md:absolute md:right-[3vw] md:top-[9svh] md:m-0 md:h-[76svh] md:w-[50vw]" />}
+
+        <div className="relative z-10 mt-4 md:mt-[clamp(40px,13svh,150px)] md:max-w-[46vw]">
           <div className="flex items-center gap-3">
-            <LogoPlate src={logos[id].src} alt={logos[id].alt} size={52} />
-            <p className="m-0" style={{ ...mono, fontSize: 11, letterSpacing: '0.22em', color: theme.accent }}>
-              {p.index} / 03 · {p.category}
-            </p>
+            {logo && <LogoPlate src={logo.src} alt={logo.alt} size={44} />}
+            <p className="m-0 text-[16px]" style={{ color: theme.accent }}>{sentence(p.category)}</p>
           </div>
           {heroExtra}
-          <h1
-            className="m-0 mt-4"
-            style={{ ...sans, fontSize: anchor ? 'clamp(2.9rem, 6.4vw, 6.2rem)' : 'clamp(3.2rem, 11vw, 10rem)', fontWeight: 700, lineHeight: 0.88, letterSpacing: '-0.05em', color: '#F4F1EA' }}
-          >
-            {p.title[0]}
-            <br />
-            <span style={{ color: 'rgba(244,241,234,0.55)' }}>{p.title[1]}</span>
-          </h1>
-          <p className="m-0 mt-6 max-w-[34ch]" style={{ ...sans, fontSize: 'clamp(1.05rem, 1.7vw, 1.5rem)', fontWeight: 400, color: 'rgba(244,241,234,0.85)', lineHeight: 1.35 }}>
-            {p.tagline}
+          <ViewTransition name={`title-${id}`} share="title" default="none">
+            <h1 className="m-0 mt-4 w-fit text-[clamp(2.7rem,6.4vw,6.6rem)] font-bold leading-[0.92] tracking-[-0.045em] text-[#F4F1EA]">{p.name}</h1>
+          </ViewTransition>
+          <p className="m-0 mt-6 max-w-[30ch] text-[clamp(1.15rem,1.7vw,1.55rem)] leading-[1.35] text-[rgba(244,241,234,0.9)]">{p.tagline}</p>
+          <p className="m-0 mt-5 text-[15px] text-[rgba(244,241,234,0.72)]">
+            <span style={{ color: theme.accent }}>{sentence(p.status)}</span>
+            {p.period && <span className="ml-4">{p.period}</span>}
           </p>
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2" style={{ ...mono, fontSize: 11, letterSpacing: '0.18em' }}>
-            <span style={{ color: theme.accent }}>● {p.status}</span>
-            {p.period && <span style={{ color: 'rgba(244,241,234,0.65)' }}>{p.period}</span>}
-          </div>
-          <ul className="m-0 mt-5 flex list-none flex-wrap gap-2 p-0">
-            {p.stack.map(t => (
-              <li key={t} style={{ ...mono, fontSize: 10, letterSpacing: '0.14em', color: 'rgba(244,241,234,0.8)', border: `1px solid ${theme.line}`, padding: '5px 9px' }}>
-                {t.toUpperCase()}
-              </li>
-            ))}
-          </ul>
-          </div>
-          {anchor && <div className="relative mt-10 min-w-0 lg:mt-2">{anchor}</div>}
+          <p className="m-0 mt-2 max-w-[52ch] text-[15px] leading-[1.6] text-[rgba(244,241,234,0.72)]">{p.stack.join(', ')}</p>
         </div>
       </header>
 
-      {children}
+      <div data-field="dust">
+        {screen && <div className="unfold px-[6vw] pb-[10svh] md:px-[7vw]">{screen}</div>}
+        {children}
+      </div>
 
-      <footer className="px-[6vw] py-[12svh] md:px-[7vw]" style={{ borderTop: `1px solid ${theme.line}` }}>
-        <button
-          type="button"
-          onClick={() => openProject(next.id)}
-          data-cursor="project"
-          className="block w-full bg-transparent p-0 text-left"
-        >
-          <span style={{ ...mono, fontSize: 10, letterSpacing: '0.22em', color: 'rgba(244,241,234,0.6)' }}>NEXT SYSTEM</span>
-          <span className="mt-3 block" style={{ ...sans, fontSize: 'clamp(2rem, 6vw, 5rem)', fontWeight: 700, letterSpacing: '-0.04em', color: '#F4F1EA' }}>
-            {next.index} {next.name} →
+      <footer className="relative px-[6vw] pb-[170px] pt-[10svh] md:px-[7vw]" style={{ borderTop: `1px solid ${theme.line}` }}>
+        <Link href={`/work/${next.id}`} data-cursor="project" className="grid items-center gap-6 md:grid-cols-2">
+          <span>
+            <span className="block text-[16px] text-[rgba(244,241,234,0.7)]">Next project</span>
+            <span className="mt-3 block text-[clamp(2.2rem,5.4vw,5rem)] font-bold leading-[0.98] tracking-[-0.04em] text-[#F4F1EA]">{next.name}</span>
           </span>
-        </button>
+          <span data-field={next.id} aria-hidden="true" className="block h-[40svh] md:h-[62svh]" />
+        </Link>
       </footer>
     </main>
   )
 }
+
+const sentence = (s: string) => (s.charAt(0) + s.slice(1).toLowerCase()).replace('llm', 'LLM').replace(' · ', ', ')
