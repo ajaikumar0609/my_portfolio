@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import Glass from '@/components/ui/Glass'
 import { ask as search } from '@/lib/retrieval'
 import { useReduced } from '@/lib/useReduced'
-import { citedIn, LIMITS, parseLine, tidy } from '@/lib/assistant/protocol'
+import { citedIn, grounded, LIMITS, parseLine } from '@/lib/assistant/protocol'
 import Message from './Message'
 import * as fx from './motion'
 import { capturePage, type Snapshot } from './capture'
@@ -145,7 +145,7 @@ export default function Assistant() {
     if (last?.phase === 'done') stick.current = false
     // Screen readers hear each finished answer once, not every fragment.
     if (last?.phase === 'done' && last.id > spoken.current) {
-      if (spoken.current || open) setSaid(tidy(last.answer).split('\n').map(l => parseLine(l).map(p => ('cite' in p ? '' : p.text)).join('')).join(' ') + ` ${citedIn(last.answer).length} sources.`)
+      if (spoken.current || open) setSaid(grounded(last.answer).split('\n').map(l => parseLine(l).map(p => ('cite' in p ? '' : p.text)).join('')).join(' ') + ` ${citedIn(last.answer).length} sources.`)
       spoken.current = last.id
     }
   }, [log, open])

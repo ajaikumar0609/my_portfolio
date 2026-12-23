@@ -42,8 +42,20 @@ export type Piece = { text: string; bold?: boolean } | { cite: string }
 
 const known = new Set(passages.map(p => p.id))
 
-/** Some models write citations with special brackets and hyphens. */
-export const tidy = (text: string) => text.replace(/[\u2010\u2011]/g, '-').replace(/[\u00A0\u202F]/g, ' ').replace(/\u3010/g, '[').replace(/\u3011/g, ']').replace(/^#+\s*/gm, '').replace(/\s*\[(PROJECT STATUS|NOTES?)\]/gi, '').replace(/\*\*(\s*\[[a-z0-9, -]+\])\*\*/g, '$1')
+/** Evens out how the models write: special brackets and hyphens, "67 %", a known misspelling, and citations after the full stop. */
+export const tidy = (text: string) =>
+  text
+    .replace(/[\u2010\u2011]/g, '-')
+    .replace(/[\u00A0\u202F]/g, ' ')
+    .replace(/\u3010/g, '[')
+    .replace(/\u3011/g, ']')
+    .replace(/^#+\s*/gm, '')
+    .replace(/\[ *([a-z0-9][a-z0-9, -]*?) *\]/g, '[$1]')
+    .replace(/\s*\[(PROJECT STATUS|NOTES?)\]/gi, '')
+    .replace(/\*\*(\s*\[[a-z0-9, -]+\])\*\*/g, '$1')
+    .replace(/(\d) %/g, '$1%')
+    .replace(/\bAj(?:aj|1|a1|ia)\b/g, 'Ajai')
+    .replace(/([.!?])((?: *\[[a-z]+-[a-z]+(?:, *[a-z]+-[a-z]+)*\])+)(?=\s|$)/g, '$2$1')
 
 /** Splits one line of an answer into text, bold text and known citations. Unknown ids are dropped. */
 export function parseLine(line: string): Piece[] {
@@ -56,6 +68,20 @@ export function parseLine(line: string): Piece[] {
     else out.push({ text: part })
   }
   return out
+}
+
+/** Removes any sentence whose only sources do not exist: a made-up note is the mark of a claim planted by the visitor. */
+export function grounded(text: string): string {
+  const real = (sentence: string) => {
+    const ids = [...sentence.matchAll(/\[([a-z]+-[a-z]+(?:, *[a-z]+-[a-z]+)*)\]/g)].flatMap(m => m[1].split(',').map(s => s.trim()))
+    return !ids.length || ids.some(id => known.has(id))
+  }
+  const kept = tidy(text)
+    .split('\n')
+    .map(line => line.split(/(?<=[.!?]) +/).filter(real).join(' '))
+    .join('\n')
+    .trim()
+  return kept || !text.trim() ? kept : 'I do not have verified detail on that, and would rather not guess.'
 }
 
 /** The notes an answer cites, in order, without repeats. */

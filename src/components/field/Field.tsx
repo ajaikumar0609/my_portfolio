@@ -14,7 +14,6 @@ const MAKE: Record<Scene, (n: number) => ArrayBuffer> = {
   ...build,
   orb: n => toField('orb', n),
   uzhavan: n => toField('leaf', n),
-  galaxy: n => toField('galaxy', n),
 }
 
 const VERT = `#version 300 es
@@ -193,7 +192,6 @@ export default function Field() {
       if (reduced) return s.scene === 'neuro' ? -0.45 : s.scene === 'kavya' ? -0.5 : s.scene === 'yamini' ? LAND_YAW : 0
       switch (s.scene) {
         case 'orb': return Math.sin(time * 0.33) * 0.3 + lean * 0.3
-        case 'galaxy': return time * 0.1
         case 'uzhavan': return -0.3 + Math.sin(time * 0.35) * 0.45 + lean * 0.3
         case 'neuro': return -0.45 + Math.sin(time * 0.3) * 0.4 + lean * 0.4
         case 'driver': return lean * 0.7
@@ -202,7 +200,7 @@ export default function Field() {
         default: return time * 0.01
       }
     }
-    const tilt = (s: Slot) => (s.scene === 'yamini' ? -0.62 : s.scene === 'neuro' ? -0.2 : s.scene === 'galaxy' ? -0.95 : 0)
+    const tilt = (s: Slot) => (s.scene === 'yamini' ? -0.62 : s.scene === 'neuro' ? -0.2 : 0)
     const squash = (s: Slot) => {
       if (s.scene !== 'driver' || reduced) return 1
       const t = time % 4.6

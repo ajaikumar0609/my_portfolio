@@ -16,7 +16,7 @@ export default function AboutSection() {
         Who is Ajai?
       </h2>
 
-      <div data-field="galaxy" aria-hidden="true" className="pointer-events-none absolute right-[-10vw] top-[12svh] h-[56svh] w-[110vw] md:right-[-15vw] md:top-[16svh] md:h-[80svh] md:w-[64vw]" />
+      <div data-field="wave" aria-hidden="true" className="pointer-events-none absolute right-[-10vw] top-[14svh] h-[52svh] w-[120vw] md:right-[-14vw] md:top-[30svh] md:h-[66svh] md:w-[70vw]" />
       <Portrait />
 
       <div className="relative mx-auto mt-[44svh] max-w-[1400px] md:mt-[9svh]">

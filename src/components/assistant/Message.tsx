@@ -5,7 +5,7 @@ import { motion } from 'motion/react'
 import Link from 'next/link'
 import { Fragment, useState } from 'react'
 import { person } from '@/data/content'
-import { citedIn, parseLine, tidy, type Piece } from '@/lib/assistant/protocol'
+import { citedIn, grounded, parseLine, type Piece } from '@/lib/assistant/protocol'
 import { fade, message } from './motion'
 import { colorOf, followUps, noteById, projectOf, type Prompt } from './prompts'
 import type { Exchange } from './useAssistant'
@@ -121,7 +121,7 @@ interface Props {
 
 export default function Message({ exchange: e, asked, busy, last, active, open, onNote, onLeave, onAsk, onRegenerate, onVote }: Props) {
   const [copied, setCopied] = useState(false)
-  const text = tidy(e.answer)
+  const text = grounded(e.answer)
   const cited = citedIn(text)
   const done = e.phase === 'done'
   const hiring = /\b(hire|hiring|recruit\w*|resume|cv|internship|available|availability|fit|role)\b|résumé/i.test(e.question)

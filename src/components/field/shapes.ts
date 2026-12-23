@@ -2,7 +2,7 @@ import { deriveRoutePathSegments, deriveRouteSegments, seededRandom, syntheticFi
 
 // Every shape is the same number of points, so any one can turn into any other.
 // Units: x right, y down, z towards the viewer; the visible box is roughly -1..1.
-export type Scene = 'wave' | 'orb' | 'galaxy' | 'uzhavan' | 'neuro' | 'driver' | 'yamini' | 'kavya' | 'dust'
+export type Scene = 'wave' | 'orb' | 'uzhavan' | 'neuro' | 'driver' | 'yamini' | 'kavya' | 'dust'
 
 type V3 = [number, number, number]
 /** x, y, z, size (in shape units); r, g, b (0-255), alpha (0-1); and for points on a path, how far along it (0-1). */
@@ -292,11 +292,11 @@ const wave = (n: number) =>
 const dust = (n: number) =>
   pack(n, 71, r => [r() * 2.6 - 1.3, r() * 2.6 - 1.3, gauss(r) * 0.7, 0.0016 + r() * 0.0012, ...IVORY, r() < 0.16 ? 0.16 : 0])
 
-export const build: Record<Exclude<Scene, 'orb' | 'galaxy' | 'uzhavan'>, (n: number) => ArrayBuffer> = {
+export const build: Record<Exclude<Scene, 'orb' | 'uzhavan'>, (n: number) => ArrayBuffer> = {
   wave, neuro: brain, driver: eye, yamini: land, kavya: truck, dust,
 }
 
 /** Half-extents each shape needs, used to fit it into its slot. */
 export const extent: Record<Scene, [number, number]> = {
-  wave: [1.35, 0.6], orb: [1.1, 1.1], galaxy: [1.45, 1], uzhavan: [1.12, 1.22], neuro: [1.08, 0.92], driver: [1.12, 0.8], yamini: [1.3, 0.6], kavya: [1.15, 0.72], dust: [1, 1],
+  wave: [1.35, 0.6], orb: [1.1, 1.1], uzhavan: [1.12, 1.22], neuro: [1.08, 0.92], driver: [1.12, 0.8], yamini: [1.3, 0.6], kavya: [1.15, 0.72], dust: [1, 1],
 }

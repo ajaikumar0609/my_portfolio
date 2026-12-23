@@ -67,7 +67,7 @@ async function* read(p: Provider, messages: Message[], signal: AbortSignal, call
     const res = await call(p.url, {
       method: 'POST',
       headers: { Authorization: `Bearer ${p.key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...p.body, ...extra?.[p.name], messages, stream: true, temperature: 0.4 }),
+      body: JSON.stringify({ ...p.body, ...extra?.[p.name], messages, stream: true, temperature: 0.2 }),
       signal: control.signal,
     })
     if (!res.ok || !res.body) {

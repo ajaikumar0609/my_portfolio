@@ -1,7 +1,7 @@
 import { projects } from '@/data/content'
 import { audit, judge } from '@/lib/assistant/audit'
 import { gather } from '@/lib/assistant/knowledge'
-import { buildPrompt } from '@/lib/assistant/prompt'
+import { buildPrompt, wrapQuestion } from '@/lib/assistant/prompt'
 import { readTurns, type ServerEvent } from '@/lib/assistant/protocol'
 import { answer, providers } from '@/lib/assistant/providers'
 import { admit, stream } from '@/lib/assistant/serve'
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     async (send, signal) => {
       const ids = notes.map(n => n.id)
       send({ type: 'notes', count: notes.length, groups, ids })
-      const words = answer([{ role: 'system', content: buildPrompt(notes, project?.name, question) }, ...turns], {
+      const words = answer([{ role: 'system', content: buildPrompt(notes, project?.name, question) }, ...turns.slice(0, -1), { role: 'user', content: wrapQuestion(question) }], {
         signal,
         onModel: m => send({ type: 'model', ...m }),
       })
